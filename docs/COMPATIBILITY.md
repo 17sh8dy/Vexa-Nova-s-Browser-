@@ -155,6 +155,7 @@ setting Vexa can fix, though. It comes from what Vexa is built on:
 fork of the Chromium source, port Vexa's interface and features onto it, build it (hours per build
 on a large machine) and follow Chromium's releases every four weeks. That is a large project and is
 **not started**; it's recorded here as the path to take if Google sign-in becomes a requirement.
+The phased plan and progress are tracked in [CHROMIUM.md](CHROMIUM.md).
 Things that are *not* options: disguising Vexa as another browser (unreliable, against this
 project's rules, and it can get users' accounts flagged), CEF (also an embedded engine, also
 blocked), or signing in through another browser (that signs the *other* browser in).
