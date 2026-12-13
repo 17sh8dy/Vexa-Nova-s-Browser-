@@ -57,10 +57,12 @@ Update this table and the [log](#log) whenever something changes.
 ## Where the code will live
 
 Chromium's source is about 100 GB with build output, so it does **not** go in this repository.
-The plan copies Brave's layout:
+The plan copies Brave's layout. It must be on an **SSD**: on the current dev machine `D:` is a
+12 TB SATA hard drive, so the checkout goes on the NVMe SSD (`C:`, about 170 GB free) or on a
+dedicated NVMe SSD if one is added. Replace `C:` in the paths below with that drive's letter.
 
 ```
-D:\Dev\vexa-chromium\          (new folder, its own git repository)
+C:\vexa-chromium\              (new folder, its own git repository)
   vexa-core\                   Vexa's code and patches (the only part we version)
     patches\                   small diffs against Chromium files, one topic per file
     browser\ ui\ components\   Vexa-owned C++ and WebUI code, added through GN
@@ -86,22 +88,34 @@ D:\Dev\vexa-chromium\          (new folder, its own git repository)
 Check these against Chromium's official "Checking out and building Chromium for Windows" page
 before starting, because the required Visual Studio and SDK versions change.
 
+Last checked against that page: 2026-12-13.
+
 - [ ] 64-bit Windows 11, an x64 CPU with 8 or more cores (more is much better)
-- [ ] 16 GB of RAM at minimum; 32 GB or more recommended
-- [ ] **100 GB or more** free on an **NTFS SSD** (`D:` is fine), more for debug builds
-- [ ] Visual Studio 2022 with *Desktop development with C++*, including the MFC/ATL components and
-      the Windows 11 SDK version that the Chromium docs name, plus *Debugging Tools for Windows*
+- [ ] RAM: Chromium's minimum is 8 GB and it "highly recommends" more than 16 GB. Plan for 32 GB
+      or more; for fast builds "64 GB is not excessive"
+- [ ] **100 GB or more** free on an **NTFS SSD**, more for debug builds. FAT32 won't work because
+      some git packfiles are larger than 4 GB. The checkout path must contain no spaces.
+      **Not `D:` on the current dev machine:** it is a hard drive (Seagate ST12000NM000J, SATA).
+      A hard drive is too slow for the many small random reads a build does; expect roughly 2–3×
+      longer builds there (an estimate, not measured). That machine has a Ryzen 9 5950X (16 cores),
+      32 GB RAM and a 512 GB Intel 660p NVMe SSD as `C:`
+- [ ] **Visual Studio 2026** (version 18.0 or later; Visual Studio 2022 is no longer enough) with
+      *Desktop development with C++* and *MFC/ATL support*
+- [ ] **Windows 11 SDK 10.0.28000.2270**, plus *SDK Debugging Tools* 10.0.26100.3323 or later
+- [ ] Git for Windows
 - [ ] Windows Defender exclusion for the checkout and `depot_tools` folders (builds are much
       slower without it)
 
 ### Steps
 
-- [ ] Install `depot_tools` (for example to `D:\Dev\depot_tools`). Put it **first** on `PATH`, and
+- [ ] Install `depot_tools` (for example to `C:\depot_tools`). Put it **first** on `PATH`, and
       set `DEPOT_TOOLS_WIN_TOOLCHAIN=0` so it uses the local Visual Studio.
 - [ ] Configure git: `git config --global core.autocrlf false`, `core.filemode false`,
       `core.preloadindex true`, `core.fscache true`, `branch.autosetuprebase always`
 - [ ] Run `gclient` once so depot_tools updates itself
-- [ ] In `D:\Dev\vexa-chromium`, run `fetch --no-history chromium`. This takes hours.
+- [ ] In `C:\vexa-chromium`, run `fetch --no-history chromium`. Chromium says to expect "over
+      an hour on even a fast connection, and many hours on slower ones". The official page gives no
+      exact download size; `--no-history` is smaller than the ~30 GB a full-history mirror takes.
 - [ ] Check out the current **Stable** tag and record it in `CHROMIUM_VERSION`, then run
       `gclient sync -D`
 - [ ] Release build config (`gn args out\Release`):
@@ -114,7 +128,7 @@ before starting, because the required Visual Studio and SDK versions change.
       ```
       Leave `proprietary_codecs` and `ffmpeg_branding` alone for now (see the risks below).
 - [ ] Build with `autoninja -C out\Release chrome` and record the time the first build takes
-- [ ] Run `out\Release\chrome.exe --user-data-dir=D:\Dev\vexa-chromium\test-profile`
+- [ ] Run `out\Release\chrome.exe --user-data-dir=C:\vexa-chromium\test-profile`
 - [ ] Smoke test: open sites, check DevTools, download a file, install an extension from the Web
       Store, play a YouTube video
 - [ ] **Early signal for the objective:** sign in to a Google account by hand in plain Chromium.
@@ -284,6 +298,15 @@ website and NovaLegal terms updates) as its own document.
 * **Maintenance load.** Chromium ships a major version every 4 weeks, plus security fixes in
   between. Every patch has to be re-applied each time. Falling behind means shipping known
   security holes. Keep the patch count low and measure the hours each update takes.
+  What an update costs (estimates until the log has real numbers):
+  * **Download:** only the changes since the last version, not the whole source again. Expect a
+    few GB and minutes to about half an hour, not the hours of the first `fetch`.
+  * **Build after a major version (every 4 weeks):** close to a full rebuild, because core headers
+    change and nearly everything recompiles. Plan for about the same hours as the first build.
+  * **Build after a security fix within a version:** usually much smaller; often well under an
+    hour on an SSD.
+  * **Patches:** re-apply and fix any that no longer apply. This is people time, and it grows with
+    the number of patches.
 * **Hardware and time.** First builds take hours, and builds keep using a lot of disk and RAM.
   CI for a Chromium fork is expensive.
 * **Google's decisions.** Full Chromium is what Brave, Edge, Vivaldi and Opera use, and Google
@@ -305,4 +328,6 @@ Add newest entries at the top: date, phase, what happened, and numbers.
 
 | Date | Phase | Entry |
 |---|---|---|
+| 2026-12-13 | 1 | Checkout moved off `D:` in the plan: on the dev machine `D:` is a SATA hard drive, too slow for Chromium builds. Default path is now `C:\vexa-chromium` (NVMe SSD, ~170 GB free) until a dedicated NVMe SSD is added. Added update-cost estimates under the risks. |
+| 2026-12-13 | 1 | Machine requirements checked against Chromium's Windows build page: Visual Studio 2026 (18.0+) and Windows 11 SDK 10.0.28000.2270 now required; 100 GB NTFS minimum unchanged. Download size is not published; full history is ~30 GB. |
 | 2026-12-08 | — | Document created. Decision: stay on Electron for now; this plan tracks the Chromium route. |
