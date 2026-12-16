@@ -219,6 +219,19 @@
     <p>A Nova product. Built for the way you browse.</p>
     <div class="footer-links"><a href="#top">Back to top ↑</a><a href="https://github.com/17sh8dy/Vexa-Nova-s-Browser-" target="_blank" rel="noreferrer">GitHub ↗</a><a href="https://nova-legal.shadylabs.workers.dev/" target="_blank" rel="noreferrer">NovaLegal ↗</a><a href="https://discord.gg/XBhER9Z6EB" target="_blank" rel="noreferrer">Discord ↗</a></div>
     <div class="footer-bottom"><span>© 2026 Nova. All rights reserved.</span><span>Vexa 0.91.0</span></div>
+    <aside class="disclaimer" aria-label="Disclaimer">
+      <p><strong>DISCLAIMER:</strong> VEXA is currently a Windows 10/11 desktop application built with Electron. Google Sign-In is currently non-functional due to Google's browser security and compatibility requirements.</p>
+      <details>
+        <summary><span class="disclaimer-more">View More</span><span class="disclaimer-less">View Less</span></summary>
+        <div class="disclaimer-body">
+          <p>Google restricts sign-in to browsers that meet its Chromium-based security and compatibility requirements. As a result, Google Sign-In currently does not work within VEXA's Electron environment.</p>
+          <p>A potential solution is to integrate a full Chromium browser engine into VEXA. This approach is planned, but currently limited by available hardware resources.</p>
+          <p>Building Chromium would require a substantial download and compilation process, potentially taking 12+ hours on the available hardware. Furthermore, maintaining this solution would require VEXA to regularly update its bundled Chromium version whenever new Chromium releases become available.</p>
+          <p>If Chromium updates were no longer maintained or became incompatible with Google's sign-in requirements in the future, Google Sign-In could stop working again.</p>
+          <p><strong>Important:</strong> Integrating Chromium would improve the likelihood of Google Sign-In working, but it is not a guaranteed solution.</p>
+        </div>
+      </details>
+    </aside>
   </footer>
 </body>
 </html>
