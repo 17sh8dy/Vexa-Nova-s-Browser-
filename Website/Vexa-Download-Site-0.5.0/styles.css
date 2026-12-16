@@ -112,6 +112,18 @@ h1, h2, h3, p { margin-top: 0; }
 @media (max-width: 390px) { .container { width: calc(100% - 30px); }.hero h1 { font-size: 51px; }.hero-actions { align-items: flex-start; flex-direction: column; gap: 15px; }.browser-window { min-height: 288px; }.browser-page { padding-inline: 12px; }.browser-toolbar { gap: 7px; }.toolbar-icon { font-size: 16px; }.mock-sites { gap: 4px; }.mock-site { font-size: 7px; }.search-shortcut { display: none; }.mock-bottomline { font-size: 6px; }.download-panel { padding: 31px 21px; }.footer-links { gap: 10px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }.reveal { opacity: 1; transform: none; } }
 
+/* Footer disclaimer (expandable). */
+.disclaimer { grid-column: 1 / -1; margin-top: 18px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 13px; background: rgba(255,255,255,.018); color: #96919e; font-size: 12px; line-height: 1.8; }
+.disclaimer p { margin: 0; }
+.disclaimer strong { color: #e1dde7; }
+.disclaimer summary { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin-top: 12px; padding: 0 14px; list-style: none; border: 1px solid var(--line-strong); border-radius: 9px; color: #d2c8ef; font-weight: 620; cursor: pointer; transition: color .2s ease, border-color .2s ease; }
+.disclaimer summary::-webkit-details-marker { display: none; }
+.disclaimer summary::after { content: "+"; color: var(--purple-bright); font-size: 17px; font-weight: 350; line-height: 1; position: relative; top: -1px; transition: transform .2s ease; }
+.disclaimer summary:hover { color: white; border-color: rgba(173,147,255,.35); }
+.disclaimer details[open] summary::after { transform: rotate(45deg); }
+.disclaimer details:not([open]) .disclaimer-less, .disclaimer details[open] .disclaimer-more { display: none; }
+.disclaimer-body { display: grid; gap: 11px; max-width: 760px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+
 /* Real Vexa 0.5.5 screenshots (replace the earlier illustrated mock-ups). */
 .browser-window.browser-window--shot { min-height: 0; line-height: 0; }
 .browser-shot { display: block; width: 100%; height: auto; }
