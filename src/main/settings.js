@@ -50,8 +50,10 @@ const DEFAULTS = {
   downloadDir: '',
   askDownloadLocation: false,
   showDownloadsOnStart: true,
+  scanDownloads: true, // 0.92: Windows Defender checks each download before it gets its real name
   blockThirdPartyCookies: true, // kept in step with shields.cookies (older Vexa versions and sync read it)
   doNotTrack: true,
+  developerMode: false, // 0.92: memory/CPU in tab tooltips, "Inspect" in the tab menu
   // Vexa Shields: global defaults, and per-site overrides keyed by registrable domain.
   shields: Object.fromEntries(PROTECTIONS.map((p) => [p, true])),
   shieldsSites: {}, // { [site]: { enabled?: boolean, [protection]?: boolean } }
@@ -279,8 +281,10 @@ const VALIDATORS = {
   downloadDir: (v) => typeof v === 'string',
   askDownloadLocation: (v) => typeof v === 'boolean',
   showDownloadsOnStart: (v) => typeof v === 'boolean',
+  scanDownloads: (v) => typeof v === 'boolean',
   blockThirdPartyCookies: (v) => typeof v === 'boolean',
   doNotTrack: (v) => typeof v === 'boolean',
+  developerMode: (v) => typeof v === 'boolean',
   shields: (v) => isObj(v) && Object.entries(v).every(([k, x]) => PROTECTIONS.includes(k) && typeof x === 'boolean'),
   shieldsSites: (v) => isObj(v) && Object.keys(v).length <= 5000 && Object.entries(v).every(([site, o]) => site.length < 256 && isObj(o) && Object.entries(o).every(([k, x]) => (k === 'enabled' || PROTECTIONS.includes(k)) && typeof x === 'boolean')),
   newTab: (v) => isObj(v) && validNewTab(v),

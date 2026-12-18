@@ -101,3 +101,11 @@ a.btn:hover { text-decoration: none; }
 }
 .about > div { min-width: 0; }
 .about-meta { overflow-wrap: anywhere; }
+
+/* 0.92: folded sections (Contact details, Google sign-in help) */
+.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; user-select: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 150ms var(--ease); margin-right: 2px; }
+.fold[open] > summary::before { transform: rotate(45deg); }
+.fold > summary:hover { color: var(--text) !important; }
+.kbd { font: 600 12px ui-monospace, "Cascadia Code", Consolas, monospace; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border-strong); color: var(--text-dim); }

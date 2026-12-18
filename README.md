@@ -3,8 +3,8 @@
 Vexa is Nova's desktop web browser: a real Chromium-engine browser with its own
 interface, privacy defaults and violet Nova identity.
 
-> Status: **0.91.0** — Google sign-in investigation and compatibility fixes, simpler Settings, and a
-> New Tab page made for exploring. Release notes: [docs/RELEASE-NOTES-0.91.0.md](docs/RELEASE-NOTES-0.91.0.md)
+> Status: **0.92.0** — tab groups, virus scanning for downloads (Windows Security), a Theme setting that
+> lightens or darkens every look, developer mode, and New Tab fixes. Release notes: [docs/RELEASE-NOTES-0.92.0.md](docs/RELEASE-NOTES-0.92.0.md)
 > (0.90, the Experience Update: [docs/RELEASE-NOTES-0.90.0.md](docs/RELEASE-NOTES-0.90.0.md)).
 > See [Known limitations](#known-limitations).
 
@@ -41,7 +41,7 @@ npm start          # launches Vexa
 npm run dist:win
 ```
 
-Produces `dist\Vexa-Setup-0.91.0.exe` (installer) and `dist\Vexa-Portable-0.91.0.exe`.
+Produces `dist\Vexa-Setup-0.92.0.exe` (installer) and `dist\Vexa-Portable-0.92.0.exe`.
 The exe isn't code-signed, so Windows SmartScreen will warn ("More info → Run anyway").
 
 ---
@@ -54,11 +54,11 @@ The exe isn't code-signed, so Windows SmartScreen will warn ("More info → Run 
 | **Address bar** | URLs, bare domains (`github.com` → https), `localhost:3000` (→ http), file paths, search queries; suggestions from history + bookmarks; inline autocomplete; `Alt+Enter` opens in a new tab, `Ctrl+Enter` adds `www.` + `.com` |
 | **Navigation** | Back, forward, reload / stop, hard reload, home, loading spinner + progress sweep |
 | **Errors** | Branded error panel for DNS failures, offline, refused / timed-out connections, certificate errors (never bypassed), crashes — with Try again / Go back |
-| **Tabs** | New, close, switch, drag to reorder, middle-click close, reopen closed tab (with its history), duplicate, close others / to the right, mute, audio indicator, favicons; **pin / unpin** from the tab's right-click menu (pinned tabs sit at the left as icons, stay pinned after a restart, and are kept by *Close other tabs*) |
+| **Tabs** | New, close, switch, drag to reorder, middle-click close, reopen closed tab (with its history), duplicate, close others / to the right, mute, audio indicator, favicons; **pin / unpin** from the tab's right-click menu (pinned tabs sit at the left as icons, stay pinned after a restart, and are kept by *Close other tabs*); **tab groups** (0.92) with a name and color, collapse / expand, from the right-click menu |
 | **Links & popups** | `target=_blank` / Ctrl+click / middle-click open tabs next to the opener; `window.open` keeps `window.opener` (so sign-in flows work); sized popups open as small windows |
 | **Bookmarks** | Star / `Ctrl+D`, bookmarks bar (toggle), folders, manager page with search, edit, move, drag-to-reorder, import / export (standard HTML format used by Chrome, Edge and Firefox) |
 | **History** | Recorded per visit, grouped by day, search, delete one / many, top sites on the New Tab page |
-| **Downloads** | Saved to your Downloads folder (or ask each time), progress ring on the toolbar, downloads panel, full page with pause / resume / cancel / retry / open / show in folder |
+| **Downloads** | Saved to your Downloads folder (or ask each time), progress ring on the toolbar, downloads panel, full page with pause / resume / cancel / retry / open / show in folder; **virus scanning** (0.92) with Windows Security before the file gets its real name — threats are deleted and shown as Blocked |
 | **Find / zoom / print** | Find bar with match count, per-site zoom with indicator, system print dialog, view source, DevTools |
 | **Settings** | Startup behaviour, home page, theme (system / light / dark), search engine (DuckDuckGo default, Google, Bing, Brave, Ecosia, Startpage), bookmarks bar, download location, privacy, permissions |
 | **Vexa Shields** | On by default, all local: blocks third-party ads and trackers (Vexa's own curated host lists), cross-site cookies, fingerprinting (canvas / WebGL / audio readings farbled per site and session), upgrades http:// to https:// with automatic fallback, warns before phishing/scam sites (bundled list), strips click-tracking parameters (`utm_*`, `fbclid`, `gclid`, …) and blocks popups opened without a click. Shield button next to the address bar shows what was blocked on the page, with a per-site on/off switch and per-protection overrides; defaults and the list of customized sites live in Settings → Shields. Private windows keep their per-site changes in memory only |
@@ -77,7 +77,7 @@ The exe isn't code-signed, so Windows SmartScreen will warn ("More info → Run 
 | **Search** (0.90) | Keyword shortcuts (`@g`, `@yt`, `@w`, `@gh`, `@mdn`, `@vexa`, `@nova` = Nova's sites via Vexa Search's new `in:nova` filter, plus your own) and scope filters (`@tabs`, `@bookmarks`, `@history`, `@collections`, `@spaces`); "Switch to tab"; recent searches (local, never synced, off in private windows, cleared with history); word completions from the offline Vexa Search index |
 | **Focus** (0.90) | Reader view (`F9`, extracted in an isolated world and rebuilt element by element on `vexa://reader`, which may only call `reader.*`); per-site "always Reader"; minimal interface (`Ctrl+Shift+F`); focus sessions with their own Space, timer, muted other tabs and a "Stay focused" panel for sites on your distraction list (allow for 5 minutes); research panel (a collection beside the page with notes and *Clip selection*) |
 | **Collections** (0.90) | `vexa://collections`: links, articles, images, videos, notes, files and screenshots with names, descriptions, covers, favorites, search, drag-and-drop reordering and dropping files / links onto the page, move between collections, JSON export / import (files embedded). Save from the address-bar button, `Ctrl+Shift+S`, the right-click menu or the Command Center. Text syncs; files stay per device; executables are only revealed in their folder, never launched |
-| **New Tab layouts** (0.90, 0.91) | Centered or Dashboard; reorderable widgets: search, favorites (your own tiles, drag to reorder), most visited, recently visited, collections and Spaces (off by default since 0.91 — both are in the sidebar), weather (opt-in, open-meteo.com). Under the search box, two chips: `@tabs` and the Command Center |
+| **New Tab layouts** (0.90, 0.91) | Centered or Dashboard; reorderable widgets: search, most visited, recently visited, collections and Spaces (off by default since 0.91 — both are in the sidebar), weather (opt-in, open-meteo.com). Under the search box, two chips: `@tabs` and the Command Center |
 | **Clear data time range** | Last hour / 24 hours / 7 days / 4 weeks / all time for history and the download list (see limitations for cookies and cache) |
 
 ### Keyboard shortcuts
@@ -205,7 +205,7 @@ npm test            # unit tests (address-bar resolution etc.)
 npm run test:e2e    # launches the real app against a local test site and drives it
 ```
 
-The end-to-end suite (50 checks; 1 new in 0.91 for sign-in popups; 7 new in 0.90 for the Command Center, Spaces incl. isolated cookies,
+The end-to-end suite (53 checks; 3 new in 0.92 for tab groups, developer mode and download scanning; 1 new in 0.91 for sign-in popups; 7 new in 0.90 for the Command Center, Spaces incl. isolated cookies,
 address-bar keywords and search history, Atmosphere looks + sounds + imported audio, New Tab layouts, Collections + Reader
 sandboxing, and Focus sessions) covers navigation, search, error handling, tabs, popups,
 bookmarks, suggestions, find, zoom, downloads, menus, history, settings, permission prompts,
@@ -248,7 +248,7 @@ Things that were limitations in 0.1.0 and are now handled are described under *W
 What remains, honestly:
 
 * **DRM** is opt-in and untested (see above). Vexa makes no claim of Netflix compatibility.
-* **Google sign-in — unsupported: Google refuses it.** Tested by hand on 0.90 and 0.91: *"This browser or app may not be secure"*. 0.91 fixes what Vexa itself did wrong: it now sends the standard Client Hints with Chromium's honest values (Electron sends none), the optional Chrome-brand mode (*Settings → Compatibility*, on by default, Google's hosts only) adds "Google Chrome" to Chromium's real brand list instead of a hand-written one, and fingerprinting protection no longer alters Google's sign-in pages. Google still refuses the sign-in because Vexa runs on Electron, an embedded engine Google blocks on purpose; Vexa shows a short notice on Google's refusal page explaining that the user's account is fine. The reliable fix — building Vexa on full Chromium like Brave and Edge — is documented in docs/COMPATIBILITY.md but not started. Re-test after Electron upgrades with [docs/GOOGLE-SIGNIN-TESTING.md](docs/GOOGLE-SIGNIN-TESTING.md). "Sign in with Google" buttons on other sites keep their `accounts.google.com/gsi` cookies despite cross-site cookie blocking (switchable). There is no "sign in via the system browser" handoff, because that would sign the *other* browser in, not Vexa.
+* **Google sign-in — unsupported: Google refuses it.** Tested by hand on 0.90 and 0.91: *"This browser or app may not be secure"*. 0.91 fixes what Vexa itself did wrong: it now sends the standard Client Hints with Chromium's honest values (Electron sends none), the optional Chrome-brand mode (*Settings → Compatibility*, on by default, Google's hosts only) adds "Google Chrome" to Chromium's real brand list instead of a hand-written one, and fingerprinting protection no longer alters Google's sign-in pages. Google still refuses the sign-in because Vexa runs on Electron, an embedded engine Google blocks on purpose; Vexa shows a short notice on Google's refusal page explaining that the user's account is fine. The reliable fix — building Vexa on full Chromium like Brave and Edge — is documented in docs/COMPATIBILITY.md but not started; the phased plan is tracked in [docs/CHROMIUM.md](docs/CHROMIUM.md). Re-test after Electron upgrades with [docs/GOOGLE-SIGNIN-TESTING.md](docs/GOOGLE-SIGNIN-TESTING.md). "Sign in with Google" buttons on other sites keep their `accounts.google.com/gsi` cookies despite cross-site cookie blocking (switchable). There is no "sign in via the system browser" handoff, because that would sign the *other* browser in, not Vexa.
 * **Atmosphere:** imported sounds and the sound/visual settings sync, but the imported sound *files* stay on the device where you imported them (other devices fall back to the profile sound). "Notification" sounds cover Vexa's own notices (downloads finished, permission prompts, focus timer) — Vexa can't hear a website's Web Notifications. The title-bar window-control area on Windows stays a solid color even when a background effect or wallpaper is on. Interface sounds and effects have been exercised by automated tests; how they *sound* and *look* still needs a human's judgement.
 * **Spaces:** extensions run only in the default session, so isolated Spaces don't get unpacked extensions. Tabs can't be dragged between Spaces with the mouse (use the tab menu); dragging tabs between windows keeps each tab's Space. Private windows have no Spaces.
 * **Command Center:** phrase understanding is a fixed set of rules, not AI; anything else falls back to fuzzy matching and web search. `Ctrl+Space` is taken before web pages see it — code editors in the browser that use it need another Command Center key (Settings → General).
@@ -272,6 +272,10 @@ What remains, honestly:
 ---
 
 ## Roadmap
+
+Next release: [docs/VEXA-0.95-PLAN.md](docs/VEXA-0.95-PLAN.md) (start of the full-Chromium move for
+Google services, no white flash on new tabs, Developer Mode, update notice). Chromium progress:
+[docs/CHROMIUM.md](docs/CHROMIUM.md).
 
 ### Getting users onto the newest version (not built yet)
 

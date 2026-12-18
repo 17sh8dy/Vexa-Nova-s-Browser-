@@ -251,15 +251,52 @@ function spaceItems(win, tab) {
   return out;
 }
 
+const GROUP_COLOR_NAMES = { blue: 'Blue', red: 'Red', yellow: 'Yellow', green: 'Green', pink: 'Pink', purple: 'Purple', cyan: 'Cyan', orange: 'Orange', grey: 'Grey' };
+const groupLabel = (g) => (g.name ? truncate(g.name, 30) : `Unnamed group (${GROUP_COLOR_NAMES[g.color] || g.color})`);
+
+/** "Add tab to group" / "Remove from group" items for the tab menu. */
+function groupItems(win, tab) {
+  const others = win.groupsInView().filter((g) => g.id !== tab.groupId);
+  const out = [];
+  if (!tab.groupId) out.push({ label: 'Add tab to new group', click: () => win.groupTab(tab.id) });
+  if (others.length) {
+    out.push({
+      label: tab.groupId ? 'Move tab to group' : 'Add tab to group',
+      submenu: [...others.map((g) => ({ label: groupLabel(g), click: () => win.groupTab(tab.id, g.id) })), { type: 'separator' }, { label: 'New group', click: () => win.groupTab(tab.id) }]
+    });
+  }
+  if (tab.groupId) out.push({ label: 'Remove from group', click: () => win.ungroupTab(tab.id) });
+  return out;
+}
+
+/** Right-click on a group's label in the tab strip. */
+function showGroupMenu(win, groupId) {
+  const g = win.groups.get(groupId);
+  if (!g) return;
+  const { GROUP_COLORS } = require('./window');
+  const t = [
+    { label: 'New tab in group', click: () => win.newTabInGroup(g.id) },
+    { label: 'Rename group…', click: () => !win.chrome.isDestroyed() && win.chrome.send('group:edit', g.id) },
+    { label: 'Color', submenu: GROUP_COLORS.map((c) => ({ label: GROUP_COLOR_NAMES[c], type: 'radio', checked: g.color === c, click: () => win.updateGroup(g.id, { color: c }) })) },
+    { label: g.collapsed ? 'Expand group' : 'Collapse group', click: () => win.updateGroup(g.id, { collapsed: !g.collapsed }) },
+    { type: 'separator' },
+    { label: 'Ungroup', click: () => win.ungroup(g.id) },
+    { label: 'Close group', click: () => win.closeGroup(g.id) }
+  ];
+  Menu.buildFromTemplate(t).popup({ window: win.win });
+}
+
 function showTabMenu(win, tab) {
   if (!tab) return;
   const idx = win.tabs.indexOf(tab);
   const muted = tab.wc.isAudioMuted();
   const template = [
-    { label: 'New tab to the right', click: () => win.addTab({ index: idx + 1 }) },
+    { label: 'New tab to the right', click: () => win.addTab({ index: idx + 1, groupId: tab.groupId }) },
+    ...groupItems(win, tab),
     { type: 'separator' },
     { label: tab.pinned ? 'Unpin tab' : 'Pin tab', click: () => win.setPinned(tab.id, !tab.pinned) },
     { label: 'Reload', click: () => win.runAction('reload', { tab }) },
+    ...(settings.get('developerMode') === true ? [{ label: 'Inspect', click: () => tab.wc.openDevTools() }] : []),
     { label: 'Duplicate', click: () => win.duplicateTab(tab.id) },
     { label: muted ? 'Unmute tab' : 'Mute tab', click: () => (tab.wc.setAudioMuted(!muted), tab.changed()) },
     { label: bookmarks.isBookmarked(tab.url) ? 'Remove bookmark' : 'Bookmark tab', enabled: /^(https?|file):/.test(tab.url), click: () => bookmarks.toggle(tab.url, tab.title) },
@@ -315,4 +352,4 @@ function showBookmarkMenu(win, id) {
   Menu.buildFromTemplate(t).popup({ window: win.win });
 }
 
-module.exports = { showPageMenu, showTabMenu, showBookmarkFolderMenu, showBookmarkMenu, showSpaceMenu, showSidebarMenu, showPinnedMenu };
+module.exports = { showPageMenu, showTabMenu, showGroupMenu, showBookmarkFolderMenu, showBookmarkMenu, showSpaceMenu, showSidebarMenu, showPinnedMenu };

@@ -17,6 +17,7 @@ const EVENTS = new Set([
   'atmo:play',
   'status:toast',
   'space-switched',
+  'group:edit',
   'look'
 ]);
 

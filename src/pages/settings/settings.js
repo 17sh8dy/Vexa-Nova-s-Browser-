@@ -647,7 +647,7 @@
     const c = await call('app.compat');
     $('#compat-drm').textContent = c.widevine.build
       ? `Available (Widevine-enabled build). Netflix and similar services also need the app to be VMP-signed. Component status: ${JSON.stringify(c.widevine.status)}`
-      : `Not in this build, so DRM-protected video (Netflix, Disney+, Prime Video, Spotify) won't play. Developers: npm run use-widevine (see docs/COMPATIBILITY.md).`;
+      : `Not in this build, so protected video (Netflix, Disney+, Prime Video, Spotify) won't play.`;
   }
 
   // ---- section highlighting / hash jumps
@@ -682,6 +682,9 @@
     loadSearchHistory();
     renderFocus();
     loadCompat();
+    call('downloads.scanner').then((x) => {
+      if (!x.available) $('#scan-note').textContent = 'Windows Defender isn’t available on this PC, so downloads can’t be scanned (your own antivirus still checks them)';
+    }).catch(() => {});
     highlightHash();
   });
 })();

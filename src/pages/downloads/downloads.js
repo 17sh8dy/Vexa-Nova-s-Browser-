@@ -10,7 +10,9 @@
       const pct = r.totalBytes ? ` (${Math.round((r.receivedBytes / r.totalBytes) * 100)}%)` : '';
       return `${r.state === 'paused' ? 'Paused · ' : ''}${fmtBytes(r.receivedBytes)}${r.totalBytes ? ' of ' + fmtBytes(r.totalBytes) : ''}${pct}`;
     }
-    if (r.state === 'completed') return r.exists === false ? 'File deleted or moved' : fmtBytes(r.totalBytes);
+    if (r.state === 'scanning') return 'Scanning for viruses…';
+    if (r.state === 'blocked') return `Blocked: ${r.threat || 'virus found'}. The file was deleted.`;
+    if (r.state === 'completed') return r.exists === false ? 'File deleted or moved' : fmtBytes(r.totalBytes) + (r.scan === 'not-scanned' ? ' · not scanned' : r.scan === 'clean' ? ' · scanned, no threats' : '');
     if (r.state === 'cancelled') return 'Cancelled';
     return 'Failed';
   }
@@ -38,13 +40,13 @@
         card = g.querySelector('.card');
       }
       const live = r.state === 'progressing' || r.state === 'paused';
-      const failed = r.state === 'interrupted' || r.state === 'cancelled';
+      const failed = r.state === 'interrupted' || r.state === 'cancelled' || r.state === 'blocked';
       const done = r.state === 'completed' && r.exists !== false;
       const acts = [];
       if (r.state === 'progressing') acts.push(['pause', 'Pause']);
       if (r.state === 'paused') acts.push(['resume', 'Resume']);
       if (live) acts.push(['cancel', 'Cancel']);
-      if (failed) acts.push(['retry', 'Retry']);
+      if (failed && r.state !== 'blocked') acts.push(['retry', 'Retry']);
       if (done) acts.push(['show', 'Show in folder']);
       const row = document.createElement('div');
       row.className = `dl ${failed ? 'failed' : ''} ${r.state === 'completed' && r.exists === false ? 'gone' : ''}`;

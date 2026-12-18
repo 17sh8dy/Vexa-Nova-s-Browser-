@@ -236,6 +236,7 @@
     const cfg = NTP.data.config;
     for (const b of $$('#ntp-layout button')) b.classList.toggle('on', b.dataset.v === cfg.layout);
     $('#widget-list').innerHTML = cfg.order
+      .filter((id) => id !== 'favorites') // 0.92: removed (the bookmarks bar does this job)
       .map((id, i) => `<div class="wl-row" draggable="true" data-w="${id}"><span class="wl-grip">${I.grip}</span><span class="wl-name">${esc(WIDGET_NAMES[id])}</span>
         <button class="ibtn" data-move="-1" ${i === 0 ? 'disabled' : ''} title="Move up">${I.chevronUp}</button><button class="ibtn" data-move="1" ${i === cfg.order.length - 1 ? 'disabled' : ''} title="Move down">${I.chevronDown}</button>
         ${id === 'search' ? '<span class="wl-fixed">Always on</span>' : `<label class="switch small"><input type="checkbox" data-wtoggle="${id}" ${cfg[id] ? 'checked' : ''} aria-label="Show ${esc(WIDGET_NAMES[id])}"><span></span></label>`}</div>`)

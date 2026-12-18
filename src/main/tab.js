@@ -44,13 +44,13 @@ class Tab {
     this.isPrivate = win.isPrivate;
     this.spaceId = null; // set by the window (Spaces)
     this.view = webContents ? new WebContentsView({ webContents }) : new WebContentsView({ webPreferences: tabWebPreferences(session || win.session) });
-    this.view.setBackgroundColor('#ffffff');
     this.wc = this.view.webContents;
 
     this.title = restore?.title || '';
     this.url = url || restore?.entries?.[restore.index ?? restore.entries.length - 1]?.url || '';
     this.favicon = restore?.favicon || '';
     this.pinned = !!restore?.pinned; // pinned tabs sit at the left of the strip, icon only
+    this.groupId = null; // tab group (set by the window)
     this.loading = false;
     this.error = null; // { code, description, url }
     this.crashed = null;
@@ -65,6 +65,8 @@ class Tab {
     this.pending = lazy ? { url, restore } : null;
     this.createdAt = Date.now();
 
+    // Painted before the first frame: the theme colour for Vexa's own pages (the new tab), white for the web.
+    this.applyBaseColor(webContents ? 'about:blank' : this.url || NEWTAB_URL);
     this._wire();
 
     if (!lazy && !webContents) this._load({ url, restore });
@@ -90,6 +92,15 @@ class Tab {
     const p = this.pending;
     this.pending = null;
     this._load(p);
+  }
+
+  /** Background behind the page (and under pages with no background of their own). */
+  applyBaseColor(url = this.url) {
+    if (this.view.webContents.isDestroyed()) return;
+    const color = !url || isInternal(url) ? this.win.pageColor() : '#ffffff';
+    if (color === this._baseColor) return;
+    this._baseColor = color;
+    this.view.setBackgroundColor(color);
   }
 
   get isNewTab() {
@@ -177,6 +188,7 @@ class Tab {
       // A "save password?" offer survives the post-login redirect, but not wandering around.
       if (this.passwordPrompt && ++this.passwordPrompt.navs > 2) this.passwordPrompt = null;
       this.url = url;
+      this.applyBaseColor(url);
       this.googleNotice = isGoogleSignInRejected(url);
       // Restored and back/forward-cached entries already carry a title, and Chromium
       // won't fire page-title-updated for them — so take it from the entry.
@@ -496,6 +508,7 @@ class Tab {
       isNewTab: this.isNewTab,
       secure: /^https:/i.test(this.url),
       pinned: this.pinned,
+      groupId: this.groupId,
       shields: this._shieldsSnapshot(alive),
       permission: this.permissionRequests[0]
         ? { id: this.permissionRequests[0].id, permission: this.permissionRequests[0].permission, origin: this.permissionRequests[0].origin, mediaTypes: this.permissionRequests[0].mediaTypes, externalURL: this.permissionRequests[0].externalURL, oneOff: this.permissionRequests[0].oneOff }
@@ -509,11 +522,16 @@ class Tab {
     };
   }
 
+  _groupInfo() {
+    const g = this.groupId && this.win.groups && this.win.groups.get(this.groupId);
+    return g ? { id: g.id, name: g.name, color: g.color, collapsed: g.collapsed } : null;
+  }
+
   /** For session restore. */
   serialize() {
     if (this.pending) {
       const r = this.pending.restore;
-      return r ? { entries: r.entries, index: r.index, title: this.title, favicon: this.favicon, pinned: this.pinned } : { entries: [{ url: this.pending.url || NEWTAB_URL, title: this.title }], index: 0, title: this.title, favicon: this.favicon, pinned: this.pinned };
+      return r ? { entries: r.entries, index: r.index, title: this.title, favicon: this.favicon, pinned: this.pinned, group: this._groupInfo() } : { entries: [{ url: this.pending.url || NEWTAB_URL, title: this.title }], index: 0, title: this.title, favicon: this.favicon, pinned: this.pinned, group: this._groupInfo() };
     }
     let entries = [];
     let index = 0;
@@ -534,7 +552,7 @@ class Tab {
       index = Math.max(0, index - drop);
     }
     index = Math.min(Math.max(0, index), entries.length - 1);
-    return { entries, index, title: this.title, favicon: this.favicon, pinned: this.pinned };
+    return { entries, index, title: this.title, favicon: this.favicon, pinned: this.pinned, group: this._groupInfo() };
   }
 
   destroy() {

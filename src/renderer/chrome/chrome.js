@@ -72,9 +72,101 @@
     return `<span class="fallback">${I.globe}</span>`;
   }
 
+  // Tab groups (0.92): a label chip before each group's first tab; the chip toggles collapse.
+  const groupEls = new Map();
+  let editingGroup = null;
+  let pendingEdit = null; // asked to name a group whose chip isn't drawn yet (state comes a tick later)
+  function groupChip(g) {
+    let el = groupEls.get(g.id);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'tab-group';
+      el.dataset.gid = g.id;
+      el.setAttribute('role', 'button');
+      el.innerHTML = '<span class="tg-label"></span>';
+      el.addEventListener('click', () => {
+        if (editingGroup === g.id) return;
+        const cur = (state.groups || []).find((x) => x.id === g.id);
+        if (cur) cmd('group-update', { groupId: g.id, collapsed: !cur.collapsed });
+      });
+      el.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        editGroup(g.id);
+      });
+      el.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        cmd('group-context', { groupId: g.id });
+      });
+      groupEls.set(g.id, el);
+    }
+    el.dataset.color = g.color;
+    el.classList.toggle('collapsed', !!g.collapsed);
+    el.classList.toggle('unnamed', !g.name);
+    el.title = (g.name || 'Unnamed group') + (g.collapsed ? ' — click to expand' : ' — click to collapse');
+    el.setAttribute('aria-expanded', String(!g.collapsed));
+    if (editingGroup !== g.id) {
+      const label = el.querySelector('.tg-label');
+      if (label.textContent !== g.name) label.textContent = g.name;
+    }
+    return el;
+  }
+  function editGroup(gid) {
+    const el = groupEls.get(gid);
+    const g = state && (state.groups || []).find((x) => x.id === gid);
+    if (!el || !g) {
+      pendingEdit = gid;
+      return;
+    }
+    pendingEdit = null;
+    if (editingGroup === gid) return;
+    editingGroup = gid;
+    const opened = Date.now();
+    const label = el.querySelector('.tg-label');
+    const input = document.createElement('input');
+    input.className = 'tg-input';
+    input.value = g.name;
+    input.maxLength = 40;
+    input.placeholder = 'Name this group';
+    input.spellcheck = false;
+    label.replaceWith(input);
+    el.classList.add('editing');
+    input.focus();
+    input.select();
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      editingGroup = null;
+      el.classList.remove('editing');
+      const span = document.createElement('span');
+      span.className = 'tg-label';
+      span.textContent = save ? input.value.trim() : g.name;
+      input.replaceWith(span);
+      if (save) cmd('group-update', { groupId: gid, name: input.value });
+    };
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') finish(true);
+      else if (e.key === 'Escape') finish(false);
+    });
+    input.addEventListener('pointerdown', (e) => e.stopPropagation());
+    input.addEventListener('click', (e) => e.stopPropagation());
+    // Focus can move once more as the menu closes or a tab activates: keep the box open briefly.
+    input.addEventListener('blur', () => (Date.now() - opened < 400 && el.isConnected ? setTimeout(() => input.focus(), 0) : finish(true)));
+  }
+  api.on('group:edit', (gid) => requestAnimationFrame(() => editGroup(gid)));
+
   function renderTabs() {
     const seen = new Set();
+    const groups = new Map((state.groups || []).map((g) => [g.id, g]));
+    const order = []; // the strip's children, in order: group chips and tabs
+    const seenGroups = new Set();
     state.tabs.forEach((t, index) => {
+      const g = t.groupId && groups.get(t.groupId);
+      if (g && !seenGroups.has(g.id)) {
+        seenGroups.add(g.id);
+        order.push(groupChip(g));
+      }
       seen.add(t.id);
       let el = tabEls.get(t.id);
       if (!el) {
@@ -87,13 +179,18 @@
         wireTab(el);
         tabEls.set(t.id, el);
       }
-      // Keep DOM order in sync without re-creating nodes.
-      if (tabsEl.children[index] !== el) tabsEl.insertBefore(el, tabsEl.children[index] || null);
+      order.push(el);
+      const next = state.tabs[index + 1];
+      el.classList.toggle('grouped', !!g);
+      el.classList.toggle('group-end', !!g && !(next && next.groupId === t.groupId));
+      el.classList.toggle('group-hidden', !!g && g.collapsed && t.id !== state.activeId);
+      if (g) el.dataset.color = g.color;
+      else delete el.dataset.color;
       el.classList.toggle('active', t.id === state.activeId);
       el.classList.toggle('pinned', !!t.pinned);
       el.classList.toggle('pin-edge', !!t.pinned && !(state.tabs[index + 1] && state.tabs[index + 1].pinned));
       el.setAttribute('aria-selected', t.id === state.activeId);
-      el.title = t.title + (t.url && !t.isNewTab ? '\n' + t.url : '');
+      el.title = t.title + (t.url && !t.isNewTab ? '\n' + t.url : '') + (el._stats || '');
       const iconKey = `${t.loading && !t.pending}|${!!(t.crashed || t.error)}|${t.internal}|${t.favicon}`;
       if (el._iconKey !== iconKey) {
         el._iconKey = iconKey;
@@ -122,6 +219,17 @@
         tabEls.delete(id);
       }
     }
+    for (const [id, el] of groupEls) {
+      if (!seenGroups.has(id)) {
+        el.remove();
+        groupEls.delete(id);
+      }
+    }
+    // Keep DOM order in sync without re-creating nodes.
+    order.forEach((el, i) => {
+      if (tabsEl.children[i] !== el) tabsEl.insertBefore(el, tabsEl.children[i] || null);
+    });
+    if (pendingEdit && groupEls.has(pendingEdit)) requestAnimationFrame(() => editGroup(pendingEdit));
     updateNarrow();
     if (state.activeId !== lastActiveId) {
       const el = tabEls.get(state.activeId);
@@ -140,7 +248,7 @@
   const STRIP_H = 40;
   // Called by the main process when another window drops a tab on this strip.
   window.__vexaTabIndexAt = (x) => {
-    const kids = [...tabsEl.children];
+    const kids = [...tabsEl.querySelectorAll(':scope > .tab')];
     const i = kids.findIndex((c) => {
       const r = c.getBoundingClientRect();
       return x < r.left + r.width / 2;
@@ -183,7 +291,7 @@
       // Work out the in-strip position first (the DOM may change while we wait).
       const r = el.getBoundingClientRect();
       const center = r.left + r.width / 2 + (e.clientX - d.startX);
-      const others = [...tabsEl.children].filter((c) => c !== el);
+      const others = [...tabsEl.querySelectorAll(':scope > .tab')].filter((c) => c !== el);
       let index = others.findIndex((c) => {
         const cr = c.getBoundingClientRect();
         return center < cr.left + cr.width / 2;
@@ -201,6 +309,26 @@
     };
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
+    // Developer mode: memory and CPU in the tab's tooltip (fetched as the pointer arrives).
+    el.addEventListener('pointerenter', async () => {
+      if (!state || !state.settings || !state.settings.developerMode) return;
+      const id = Number(el.dataset.id);
+      const t = state.tabs.find((x) => x.id === id);
+      if (!t) return;
+      const base = t.title + (t.url && !t.isNewTab ? '\n' + t.url : '');
+      let st = null;
+      try {
+        st = await cmd('tab-stats', { tabId: id });
+      } catch {
+        return;
+      }
+      if (!st) return;
+      el._stats = st.asleep
+        ? '\n\nNot loaded yet (no memory used)'
+        : `\n\nMemory: ${st.memoryMB} MB · CPU: ${st.cpu}%\nProcess ${st.pid}${st.sharing ? ` (shared with ${st.sharing} other tab${st.sharing === 1 ? '' : 's'})` : ''}`;
+      el.title = base + el._stats;
+    });
+    el.addEventListener('pointerleave', () => (el._stats = ''));
     el.addEventListener('auxclick', (e) => {
       if (e.button === 1) cmd('close-tab', { tabId: Number(el.dataset.id) });
     });

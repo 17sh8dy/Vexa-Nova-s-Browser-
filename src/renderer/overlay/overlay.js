@@ -151,8 +151,12 @@
         const of = r.totalBytes ? ` of ${fmtBytes(r.totalBytes)}` : '';
         return `${r.state === 'paused' ? 'Paused — ' : ''}${fmtBytes(r.receivedBytes)}${of}`;
       }
+      case 'scanning':
+        return 'Scanning for viruses…';
+      case 'blocked':
+        return `Blocked: ${r.threat || 'virus found'}. File deleted.`;
       case 'completed':
-        return r.exists === false ? 'Deleted' : `${fmtBytes(r.totalBytes)} — ${hostOf(r.url)}`;
+        return r.exists === false ? 'Deleted' : `${fmtBytes(r.totalBytes)} — ${hostOf(r.url)}${r.scan === 'not-scanned' ? ' — not scanned' : ''}`;
       case 'cancelled':
         return 'Cancelled';
       default:
@@ -170,14 +174,14 @@
     card.className = 'card downloads';
     const items = list
       .map((r) => {
-        const live = r.state === 'progressing' || r.state === 'paused';
-        const failed = r.state === 'interrupted' || r.state === 'cancelled';
+        const live = r.state === 'progressing' || r.state === 'paused' || r.state === 'scanning';
+        const failed = r.state === 'interrupted' || r.state === 'cancelled' || r.state === 'blocked';
         const pct = r.totalBytes ? Math.round((r.receivedBytes / r.totalBytes) * 100) : 0;
         const actions = [];
         if (r.state === 'progressing') actions.push(['pause', I.pause, 'Pause']);
         if (r.state === 'paused') actions.push(['resume', I.play, 'Resume']);
-        if (live) actions.push(['cancel', I.close, 'Cancel']);
-        if (failed) actions.push(['retry', I.retry, 'Retry']);
+        if (live && r.state !== 'scanning') actions.push(['cancel', I.close, 'Cancel']);
+        if (failed && r.state !== 'blocked') actions.push(['retry', I.retry, 'Retry']);
         if (r.state === 'completed' && r.exists !== false) actions.push(['show', I.folderOpen, 'Show in folder']);
         const clickable = r.state === 'completed' && r.exists !== false;
         return `<div class="dl-item ${failed ? 'failed' : ''} ${clickable ? 'clickable' : ''}" data-id="${esc(r.id)}">
@@ -185,7 +189,7 @@
           <div class="dl-body">
             <div class="dl-name" ${clickable ? 'data-dl="open" title="Open file"' : ''}>${esc(r.filename)}</div>
             <div class="dl-meta">${esc(dlMeta(r))}</div>
-            ${live ? `<div class="dl-bar ${r.totalBytes ? '' : 'indeterminate'}"><div style="width:${pct}%"></div></div>` : ''}
+            ${live ? `<div class="dl-bar ${r.totalBytes && r.state !== 'scanning' ? '' : 'indeterminate'}"><div style="width:${pct}%"></div></div>` : ''}
           </div>
           <div class="dl-actions">${actions.map(([a, ic, t]) => `<button class="ibtn" data-dl="${a}" title="${t}">${ic}</button>`).join('')}</div>
         </div>`;

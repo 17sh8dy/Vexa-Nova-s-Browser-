@@ -168,7 +168,7 @@
   }
 
   // ------------------------------------------------------------------ widgets (0.90)
-  const WIDGET_ON = { search: () => true, favorites: (c) => c.favorites, shortcuts: (c) => c.shortcuts, recent: (c) => c.recent, collections: (c) => c.collections, spaces: (c) => c.spaces, weather: (c) => c.weather };
+  const WIDGET_ON = { search: () => true, favorites: () => false, shortcuts: (c) => c.shortcuts, recent: (c) => c.recent, collections: (c) => c.collections, spaces: (c) => c.spaces, weather: (c) => c.weather };
   // Widgets that show your browsing never appear in private windows.
   const PRIVATE_HIDDEN = new Set(['favorites', 'shortcuts', 'recent', 'collections', 'spaces', 'weather']);
   function widgetOn(id) {
@@ -186,7 +186,6 @@
       el.hidden = !widgetOn(id);
     }
     $('#shortcuts-title').hidden = cfg.layout !== 'dashboard';
-    if (widgetOn('favorites')) renderFavorites();
     if (widgetOn('recent')) renderRecent();
     if (widgetOn('collections')) renderCollectionsWidget();
     if (widgetOn('spaces')) renderSpacesWidget();
@@ -223,69 +222,6 @@
     a.addEventListener('auxclick', (e) => e.button === 1 && window.V.openFromEvent(e, url));
     return a;
   }
-
-  function renderFavorites() {
-    const box = $('#favorites');
-    box.innerHTML = '';
-    for (const f of data.config.favoritesList) {
-      const t = tileFor(f.url, f.title, { removeTitle: 'Remove from favorites', data: f.url });
-      t.draggable = true;
-      t.dataset.url = f.url;
-      box.appendChild(t);
-    }
-    if (data.config.favoritesList.length < 24) {
-      const add = document.createElement('button');
-      add.className = 'tile tile-add';
-      add.innerHTML = `<div class="tile-icon">${I.plus}</div><div class="tile-title">Add</div>`;
-      add.addEventListener('click', () => {
-        $('#fav-form').hidden = false;
-        $('#fav-url').focus();
-      });
-      box.appendChild(add);
-    }
-  }
-  $('#favorites').addEventListener('click', async (e) => {
-    const x = e.target.closest('[data-x]');
-    if (!x) return;
-    e.preventDefault();
-    e.stopPropagation();
-    await call('ntp.removeFavorite', x.dataset.x);
-  });
-  // Drag favorites to reorder.
-  let favDrag = null;
-  $('#favorites').addEventListener('dragstart', (e) => {
-    const t = e.target.closest('.tile[data-url]');
-    if (!t) return;
-    favDrag = t.dataset.url;
-    e.dataTransfer.setData('application/x-vexa-fav', favDrag);
-  });
-  $('#favorites').addEventListener('dragover', (e) => favDrag && e.preventDefault());
-  $('#favorites').addEventListener('drop', async (e) => {
-    if (!favDrag) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const t = e.target.closest('.tile[data-url]');
-    const list = data.config.favoritesList;
-    const to = t ? list.findIndex((f) => f.url === t.dataset.url) : list.length - 1;
-    const url = favDrag;
-    favDrag = null;
-    await call('ntp.moveFavorite', url, to);
-  });
-  $('#fav-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    let url = $('#fav-url').value.trim();
-    if (!url) return;
-    if (!/^[a-z]+:\/\//i.test(url)) url = 'https://' + url;
-    try {
-      await call('ntp.addFavorite', { url, title: $('#fav-title').value.trim() });
-      $('#fav-url').value = '';
-      $('#fav-title').value = '';
-      $('#fav-form').hidden = true;
-    } catch (err) {
-      toast(String(err.message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
-    }
-  });
-  $('#fav-cancel').addEventListener('click', () => ($('#fav-form').hidden = true));
 
   async function renderRecent() {
     const items = await call('ntp.recent', 6);

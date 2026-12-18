@@ -29,6 +29,11 @@ const THEME = {
 
 let nextWindowId = 1;
 
+// Tab groups (0.92): a coloured, named run of tabs in the strip that can be collapsed.
+const GROUP_COLORS = ['blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange', 'grey'];
+const GROUP_NAME_MAX = 40;
+const newGroupId = () => 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
 class VexaWindow extends EventEmitter {
   /**
    * @param {object} opts
@@ -49,6 +54,7 @@ class VexaWindow extends EventEmitter {
     this.spaceId = isPrivate ? PRIVATE_SPACE : restore?.spaceId && spaces.get(restore.spaceId) ? restore.spaceId : spaces.first().id;
     this.activeTab = null;
     this.closedTabs = [];
+    this.groups = new Map(); // tab groups: id -> { id, name, color, collapsed }
     this.focusSession = null; // see focus.js
     this.research = { open: false, collectionId: null };
     this.layoutInfo = { chromeHeight: 84, toolbarBottom: 84, insetLeft: 0, insetRight: 0 };
@@ -72,7 +78,7 @@ class VexaWindow extends EventEmitter {
       icon: path.join(__dirname, '..', '..', 'build', 'icon.png'),
       backgroundColor: colors.strip,
       titleBarStyle: 'hidden',
-      ...(isMac ? { trafficLightPosition: { x: 14, y: 13 } } : { titleBarOverlay: { color: colors.strip, symbolColor: colors.symbol, height: TAB_STRIP_HEIGHT } }),
+      ...(isMac ? { trafficLightPosition: { x: 14, y: 13 } } : { titleBarOverlay: { color: colors.overlay, symbolColor: colors.symbol, height: TAB_STRIP_HEIGHT } }),
       webPreferences: {
         preload: CHROME_PRELOAD,
         sandbox: true,
@@ -321,20 +327,35 @@ class VexaWindow extends EventEmitter {
 
   // ---------------------------------------------------------------- theme
   _titleBarColors() {
-    if (this.isPrivate) return THEME.private;
+    if (this.isPrivate) return { ...THEME.private, overlay: THEME.private.strip };
     const sysDark = nativeTheme.shouldUseDarkColors;
-    const { vars, dark } = palettes.resolve(this.look(), sysDark);
+    const look = this.look();
+    const { vars, dark } = palettes.resolve(look, sysDark);
     const base = dark ? THEME.dark : THEME.light;
-    return { strip: vars['--strip'] || base.strip, symbol: vars['--text-dim'] || base.symbol };
+    const strip = vars['--strip'] || base.strip;
+    // With a wallpaper or effect the tab strip is glass (chrome.css, body.has-atmo), so a solid
+    // caption-button band would sit darker than the strip beside it. Let the strip show through.
+    const glass = (look.effect && look.effect !== 'none') || !!look.wallpaper;
+    if (!glass) return { strip, overlay: strip, symbol: vars['--text-dim'] || base.symbol };
+    const lightImage = look.wallpaper ? look.wallpaper.tone === 'light' : !dark;
+    return { strip, overlay: '#00000000', symbol: lightImage ? THEME.light.symbol : vars['--text'] || THEME.dark.symbol };
+  }
+
+  /** The colour Vexa's own pages paint first (their body is --toolbar): new tabs show it, not white, before the page paints. */
+  pageColor() {
+    if (this.isPrivate) return '#0a0814';
+    const { vars, dark } = palettes.resolve(this.look(), nativeTheme.shouldUseDarkColors);
+    return vars['--toolbar'] || (dark ? '#15121f' : '#f6f4fb');
   }
 
   _applyTheme() {
     if (this.win.isDestroyed()) return;
     const c = this._titleBarColors();
+    for (const t of this.allTabs()) t.applyBaseColor();
     this.win.setBackgroundColor(c.strip);
     if (!isMac) {
       try {
-        this.win.setTitleBarOverlay({ color: c.strip, symbolColor: c.symbol, height: TAB_STRIP_HEIGHT });
+        this.win.setTitleBarOverlay({ color: c.overlay, symbolColor: c.symbol, height: TAB_STRIP_HEIGHT });
       } catch {
         /* not supported on this platform */
       }
@@ -468,6 +489,7 @@ class VexaWindow extends EventEmitter {
     const list = this.listOf(tab);
     list.splice(list.indexOf(tab), 1);
     tab.pinned = !!pinned;
+    if (tab.pinned) tab.groupId = null; // pinned tabs are never in a group
     list.splice(list.filter((t) => t.pinned).length, 0, tab);
     tab.changed();
     this.emit('tabs-changed');
@@ -477,12 +499,19 @@ class VexaWindow extends EventEmitter {
     return this.tabs.indexOf(this.activeTab);
   }
 
-  addTab({ url, restore, lazy = false, activate = true, index, webContents, openerId, spaceId } = {}) {
+  addTab({ url, restore, lazy = false, activate = true, index, webContents, openerId, spaceId, groupId } = {}) {
     const sid = this.isPrivate ? PRIVATE_SPACE : spaceId && spaces.get(spaceId) ? spaceId : this.spaceId;
     const ses = this.isPrivate ? this.session : spaces.sessionFor(sid);
     const tab = new Tab(this, { url: url || (restore ? undefined : NEWTAB_URL), restore, lazy, webContents, session: ses });
     tab.spaceId = sid;
     tab.openerId = openerId ?? null;
+    // A restored tab brings its group along (re-created if this window doesn't have it yet).
+    const rg = restore && restore.group;
+    if (!groupId && rg && typeof rg.id === 'string' && !tab.pinned) {
+      if (!this.groups.has(rg.id)) this.groups.set(rg.id, { id: rg.id, name: String(rg.name || '').slice(0, GROUP_NAME_MAX), color: GROUP_COLORS.includes(rg.color) ? rg.color : GROUP_COLORS[0], collapsed: !!rg.collapsed });
+      groupId = rg.id;
+    }
+    tab.groupId = groupId && this.groups.has(groupId) && !tab.pinned ? groupId : null;
     const list = this._list(sid);
     const pinned = list.filter((t) => t.pinned).length;
     let at = index == null ? list.length : Math.max(0, Math.min(index, list.length));
@@ -490,6 +519,16 @@ class VexaWindow extends EventEmitter {
     if (tab.pinned) at = Math.min(at, pinned);
     else at = Math.max(at, pinned);
     list.splice(at, 0, tab);
+    if (tab.groupId) {
+      // Keep the group in one piece (a reopened tab may come back where its group no longer is).
+      const L = list[at - 1];
+      const R = list[at + 1];
+      const members = list.filter((t) => t !== tab && t.groupId === tab.groupId);
+      if (members.length && L?.groupId !== tab.groupId && R?.groupId !== tab.groupId) {
+        list.splice(at, 1);
+        list.splice(list.indexOf(members[members.length - 1]) + 1, 0, tab);
+      }
+    }
     tab.view.setBounds(this._tabBounds());
     if (this._ready && !restore) this.sound('tabOpen');
     if (activate) {
@@ -511,14 +550,14 @@ class VexaWindow extends EventEmitter {
   }
 
   adoptTab(webContents, { afterTab, background, url }) {
-    const tab = this.addTab({ webContents, activate: !background, index: this._childInsertIndex(afterTab), openerId: afterTab.id, spaceId: afterTab.spaceId });
+    const tab = this.addTab({ webContents, activate: !background, index: this._childInsertIndex(afterTab), openerId: afterTab.id, spaceId: afterTab.spaceId, groupId: afterTab.groupId });
     tab.url = url;
     return tab;
   }
 
   openInNewTab(url, { background = false, opener = this.activeTab } = {}) {
     const index = opener ? this._childInsertIndex(opener) : undefined;
-    return this.addTab({ url, activate: !background, index, openerId: background ? opener?.id : null, spaceId: opener ? opener.spaceId : undefined });
+    return this.addTab({ url, activate: !background, index, openerId: background ? opener?.id : null, spaceId: opener ? opener.spaceId : undefined, groupId: opener ? opener.groupId : null });
   }
 
   getTab(id) {
@@ -535,6 +574,8 @@ class VexaWindow extends EventEmitter {
     if (!tab) return;
     // A tab in another Space: show that Space (with this tab in front).
     if (tab.spaceId !== this.spaceId) return this.switchSpace(tab.spaceId, { tabId: id });
+    const g = tab.groupId && this.groups.get(tab.groupId);
+    if (g && g.collapsed) g.collapsed = false;
     const prev = this.activeTab;
     if (prev && prev !== tab && prev.attached) this._detachTab(prev);
     this.activeTab = tab;
@@ -607,8 +648,135 @@ class VexaWindow extends EventEmitter {
     const lo = tab.pinned ? 0 : pinned;
     const hi = tab.pinned ? pinned : list.length;
     list.splice(Math.max(lo, Math.min(index, hi)), 0, tab);
+    // Dropped between two tabs of one group: it joins that group. Dragged away from the rest of its own: it leaves.
+    const at = list.indexOf(tab);
+    const L = list[at - 1];
+    const R = list[at + 1];
+    if (!tab.pinned && L && R && L.groupId && L.groupId === R.groupId) tab.groupId = L.groupId;
+    else if (tab.groupId && L?.groupId !== tab.groupId && R?.groupId !== tab.groupId && list.some((t) => t !== tab && t.groupId === tab.groupId)) tab.groupId = null;
     this.sendState();
     this.emit('tabs-changed');
+  }
+
+  /** Developer mode: what a tab's renderer process is using (memory in MB, CPU in %). */
+  tabStats(tab) {
+    if (!tab || tab.wc.isDestroyed() || tab.pending) return { asleep: true };
+    const pid = tab.wc.getOSProcessId();
+    const m = require('electron').app.getAppMetrics().find((x) => x.pid === pid);
+    if (!m) return null;
+    const mb = (kb) => Math.round((kb || 0) / 1024);
+    const sharing = [...require('./app-controller').windows].flatMap((w) => w.allTabs()).filter((t) => t !== tab && !t.pending && !t.wc.isDestroyed() && t.wc.getOSProcessId() === pid).length;
+    return { pid, memoryMB: mb(m.memory.privateBytes || m.memory.workingSetSize), workingSetMB: mb(m.memory.workingSetSize), cpu: Math.round((m.cpu.percentCPUUsage || 0) * 10) / 10, sharing };
+  }
+
+  // ---------------------------------------------------------------- tab groups
+  /** Groups that still have tabs in this window (empty ones are dropped). */
+  _pruneGroups() {
+    const used = new Set(this.allTabs().map((t) => t.groupId).filter(Boolean));
+    for (const id of this.groups.keys()) if (!used.has(id)) this.groups.delete(id);
+  }
+
+  _groupsChanged() {
+    this._pruneGroups();
+    this.sendState();
+    this.emit('tabs-changed');
+  }
+
+  /** Put a tab in a group (`groupId` null = a new group). A group's tabs always sit side by side. */
+  groupTab(id, groupId = null) {
+    const tab = this.getTab(id);
+    if (!tab) return null;
+    if (tab.pinned) this.setPinned(tab.id, false);
+    let group = groupId ? this.groups.get(groupId) : null;
+    const fresh = !group;
+    if (!group) {
+      const usedColors = new Set([...this.groups.values()].map((g) => g.color));
+      group = { id: newGroupId(), name: '', color: GROUP_COLORS.find((c) => !usedColors.has(c)) || GROUP_COLORS[this.groups.size % GROUP_COLORS.length], collapsed: false };
+      this.groups.set(group.id, group);
+    }
+    if (tab.groupId === group.id) return group;
+    const list = this.listOf(tab);
+    const from = list.indexOf(tab);
+    list.splice(from, 1);
+    const members = list.filter((t) => t.groupId === group.id);
+    let at;
+    if (members.length) at = list.indexOf(members[members.length - 1]) + 1;
+    else {
+      // A new group starts where the tab is, but never inside another group.
+      at = from;
+      while (at > 0 && at < list.length && list[at - 1].groupId && list[at - 1].groupId === list[at].groupId) at++;
+    }
+    list.splice(at, 0, tab);
+    tab.groupId = group.id;
+    group.collapsed = false;
+    this._groupsChanged();
+    if (fresh && !this.chrome.isDestroyed()) this.chrome.send('group:edit', group.id); // name it right away, like Chrome
+    return group;
+  }
+
+  /** Take a tab out of its group; it moves just past the group's end. */
+  ungroupTab(id) {
+    const tab = this.getTab(id);
+    if (!tab || !tab.groupId) return;
+    const gid = tab.groupId;
+    const list = this.listOf(tab);
+    list.splice(list.indexOf(tab), 1);
+    const members = list.filter((t) => t.groupId === gid);
+    const at = members.length ? list.indexOf(members[members.length - 1]) + 1 : list.length;
+    list.splice(Math.min(at, list.length), 0, tab);
+    tab.groupId = null;
+    this._groupsChanged();
+  }
+
+  /** Dissolve a group, keeping its tabs. */
+  ungroup(groupId) {
+    for (const t of this.allTabs()) if (t.groupId === groupId) t.groupId = null;
+    this._groupsChanged();
+  }
+
+  closeGroup(groupId) {
+    const ids = this.allTabs().filter((t) => t.groupId === groupId).map((t) => t.id);
+    for (const id of ids) this.closeTab(id);
+    if (!this.win.isDestroyed()) this._groupsChanged();
+  }
+
+  /** Rename, recolour or collapse a group. */
+  updateGroup(groupId, { name, color, collapsed } = {}) {
+    const g = this.groups.get(groupId);
+    if (!g) return;
+    if (typeof name === 'string') g.name = name.trim().slice(0, GROUP_NAME_MAX);
+    if (GROUP_COLORS.includes(color)) g.color = color;
+    if (typeof collapsed === 'boolean' && collapsed !== g.collapsed) {
+      g.collapsed = collapsed;
+      // Collapsing the group the active tab is in: show the nearest tab outside it (or a new one).
+      if (collapsed && this.activeTab && this.activeTab.groupId === g.id) {
+        const list = this.listOf(this.activeTab);
+        const i = list.indexOf(this.activeTab);
+        const outside = (t) => t.groupId !== g.id;
+        const next = list.slice(i + 1).find(outside) || list.slice(0, i).reverse().find(outside);
+        if (next) this.activateTab(next.id);
+        else {
+          const members = list.filter((t) => t.groupId === g.id);
+          this.addTab({ index: list.indexOf(members[members.length - 1]) + 1 });
+        }
+      }
+    }
+    this._groupsChanged();
+  }
+
+  /** A new tab at the end of a group. */
+  newTabInGroup(groupId) {
+    const list = this.tabs;
+    const members = list.filter((t) => t.groupId === groupId);
+    if (!members.length) return;
+    this.addTab({ index: list.indexOf(members[members.length - 1]) + 1, groupId });
+  }
+
+  /** The current Space's groups, in strip order. */
+  groupsInView() {
+    const seen = [];
+    for (const t of this.tabs) if (t.groupId && !seen.includes(t.groupId) && this.groups.has(t.groupId)) seen.push(t.groupId);
+    return seen.map((id) => ({ ...this.groups.get(id) }));
   }
 
   /** Move a tab to another Space in this window (only between Spaces that share a session). */
@@ -627,6 +795,7 @@ class VexaWindow extends EventEmitter {
     const i = list.indexOf(tab);
     list.splice(i, 1);
     tab.pinned = false;
+    tab.groupId = null;
     tab.spaceId = spaceId;
     this._list(spaceId).push(tab);
     if (wasActive) {
@@ -670,6 +839,7 @@ class VexaWindow extends EventEmitter {
     tab.win = this;
     tab.attached = false;
     tab.pinned = false; // a tab moved to another window arrives unpinned
+    tab.groupId = null; // ...and ungrouped (groups belong to a window)
     if (this.isPrivate || !spaces.get(tab.spaceId)) tab.spaceId = this.spaceId;
     const list = this.listOf(tab);
     const pinned = list.filter((t) => t.pinned).length;
@@ -1338,6 +1508,8 @@ class VexaWindow extends EventEmitter {
         return this.moveTabToNewWindow(args.tabId);
       case 'tab-to-window':
         return this.moveTabToWindow(args.tabId, [...require('./app-controller').windows].find((x) => x.id === args.windowId));
+      case 'tab-stats':
+        return settings.get('developerMode') === true && tab ? this.tabStats(tab) : null;
       case 'tab-drop':
         return this.dropTab(args.tabId, { out: !!args.out });
       case 'google-notice-dismiss':
@@ -1360,6 +1532,18 @@ class VexaWindow extends EventEmitter {
         return this.setPinned(args.tabId, args.pinned !== false);
       case 'tab-context':
         return require('./context-menu').showTabMenu(this, tab);
+      case 'group-tab':
+        return this.groupTab(args.tabId, typeof args.groupId === 'string' ? args.groupId : null)?.id || null;
+      case 'ungroup-tab':
+        return this.ungroupTab(args.tabId);
+      case 'group-context':
+        return require('./context-menu').showGroupMenu(this, String(args.groupId || ''));
+      case 'group-update':
+        return this.updateGroup(String(args.groupId || ''), {
+          name: typeof args.name === 'string' ? args.name : undefined,
+          color: typeof args.color === 'string' ? args.color : undefined,
+          collapsed: typeof args.collapsed === 'boolean' ? args.collapsed : undefined
+        });
       case 'layout':
         return this.setLayout(args);
       case 'suggest':
@@ -1584,8 +1768,9 @@ class VexaWindow extends EventEmitter {
   }
 
   state() {
+    this._pruneGroups();
     const dl = downloads.list();
-    const active = dl.filter((d) => d.state === 'progressing' || d.state === 'paused');
+    const active = dl.filter((d) => d.state === 'progressing' || d.state === 'paused' || d.state === 'scanning');
     const total = active.reduce((s, d) => s + (d.totalBytes || 0), 0);
     const received = active.reduce((s, d) => s + (d.receivedBytes || 0), 0);
     return {
@@ -1594,13 +1779,15 @@ class VexaWindow extends EventEmitter {
       platform: process.platform,
       fullscreen: this.win.isFullScreen(),
       tabs: this.tabs.map((t) => t.snapshot()),
+      groups: this.groupsInView(),
       activeId: this.activeTab ? this.activeTab.id : null,
       canReopen: this.closedTabs.length > 0,
       popup: this.popup?.kind || null,
       settings: {
         showHomeButton: settings.get('showHomeButton'),
         showBookmarksBar: settings.get('showBookmarksBar'),
-        searchEngineName: SEARCH_ENGINES[settings.get('searchEngine')].name
+        searchEngineName: SEARCH_ENGINES[settings.get('searchEngine')].name,
+        developerMode: settings.get('developerMode') === true
       },
       bookmarksBar: bookmarks.children(ROOTS.bar).map((n) => ({ id: n.id, type: n.type, title: n.title, url: n.url })),
       downloads: {
@@ -1646,4 +1833,4 @@ class VexaWindow extends EventEmitter {
   }
 }
 
-module.exports = { VexaWindow };
+module.exports = { VexaWindow, GROUP_COLORS };
