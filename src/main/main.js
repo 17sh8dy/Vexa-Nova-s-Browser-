@@ -80,6 +80,15 @@ if (!app.requestSingleInstanceLock()) {
     require('./search-history').searchHistory.init();
     history.init();
     bookmarks.init();
+    // 0.92: the New Tab "Favorites" widget is gone; anything saved there moves to the bookmarks bar,
+    // and the widget goes to the end of the order so Customize's up/down buttons skip it.
+    {
+      const ntp = settings.get('newTab');
+      const favs = Array.isArray(ntp.favoritesList) ? ntp.favoritesList : [];
+      for (const f of favs) if (f && f.url && !bookmarks.isBookmarked(f.url)) bookmarks.add({ title: f.title || f.url, url: f.url });
+      const order = ntp.order.filter((w) => w !== 'favorites').concat('favorites');
+      if (favs.length || order.join() !== ntp.order.join()) settings.set('newTab', { favoritesList: [], order });
+    }
     downloads.init();
     passwords.init();
     autofill.init();

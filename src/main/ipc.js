@@ -127,6 +127,7 @@ const api = {
 
   // downloads
   'downloads.list': () => downloads.list(),
+  'downloads.scanner': () => ({ available: require('./download-scan').available() }),
   'downloads.action': (ctx, id, action) => {
     if (action === 'retry') {
       const rec = downloads.list().find((r) => r.id === id);
@@ -343,23 +344,6 @@ const api = {
       if (out.length >= Math.min(Number(n) || 8, 16)) break;
     }
     return out;
-  },
-  'ntp.addFavorite': (_ctx, fav) => {
-    const list = settings.get('newTab').favoritesList.slice();
-    const url = str(fav?.url, 2047);
-    if (!/^https?:\/\//i.test(url)) throw new Error('Favorites need a web address (https://…)');
-    if (list.length >= 24) throw new Error('You can have up to 24 favorites');
-    if (!list.some((f) => f.url === url)) list.push({ url, title: str(fav?.title, 120) || url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] });
-    return settings.set('newTab', { favoritesList: list }).favoritesList;
-  },
-  'ntp.removeFavorite': (_ctx, url) => settings.set('newTab', { favoritesList: settings.get('newTab').favoritesList.filter((f) => f.url !== url) }).favoritesList,
-  'ntp.moveFavorite': (_ctx, url, index) => {
-    const list = settings.get('newTab').favoritesList.slice();
-    const i = list.findIndex((f) => f.url === url);
-    if (i < 0) return list;
-    const [f] = list.splice(i, 1);
-    list.splice(Math.max(0, Math.min(Number(index) || 0, list.length)), 0, f);
-    return settings.set('newTab', { favoritesList: list }).favoritesList;
   },
   'ntp.weather': (ctx) => {
     const cfg = settings.get('newTab');

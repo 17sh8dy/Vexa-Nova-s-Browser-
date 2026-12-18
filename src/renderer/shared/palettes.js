@@ -5,51 +5,71 @@
   'use strict';
 
   // Each palette overrides theme.css tokens. `dark`/`light` are applied for the matching
-  // colour scheme; `forceDark` palettes are always dark (their identity is a dark look).
+  // colour scheme (Settings → Appearance → Theme). Every palette has both.
   const PALETTES = {
     vexa: { name: 'Vexa', desc: 'The Nova violet look', dark: {}, light: {} },
     midnight: {
       name: 'Midnight',
-      desc: 'Subtle, dark and elegant',
-      forceDark: true,
+      desc: 'Subtle, deep blue and elegant',
       dark: {
         '--strip': '#07080f', '--toolbar': '#0e1020', '--surface': '#171a2e', '--surface-hover': '#1f2340', '--surface-active': '#282d50',
         '--raised': '#121528', '--border': 'rgba(150,170,255,0.08)', '--border-strong': 'rgba(150,170,255,0.15)',
         '--text': '#e6e9f8', '--text-dim': '#9aa1c4', '--text-faint': '#626a91',
         '--accent': '#6d7cff', '--accent-2': '#a5b4fc'
+      },
+      light: {
+        '--strip': '#e4e7f4', '--toolbar': '#f5f6fc', '--surface': '#eaedf8', '--surface-hover': '#dfe3f3', '--surface-active': '#d3d8ee',
+        '--raised': '#ffffff', '--border': 'rgba(40,50,120,0.09)', '--border-strong': 'rgba(40,50,120,0.17)',
+        '--text': '#161a33', '--text-dim': '#4d5578', '--text-faint': '#8a91b3',
+        '--accent': '#4f5fe6', '--accent-2': '#6d7cff'
       }
     },
     cyber: {
       name: 'Cyber',
       desc: 'Futuristic neon',
-      forceDark: true,
       dark: {
         '--strip': '#05060a', '--toolbar': '#0a0d14', '--surface': '#111723', '--surface-hover': '#172133', '--surface-active': '#1d2a42',
         '--raised': '#0d121c', '--border': 'rgba(0,255,224,0.10)', '--border-strong': 'rgba(0,255,224,0.20)',
         '--text': '#e8fbff', '--text-dim': '#8fb3c2', '--text-faint': '#557584',
         '--accent': '#00e5d4', '--accent-2': '#ff2bd6'
+      },
+      light: {
+        '--strip': '#e0f1f3', '--toolbar': '#f3fbfc', '--surface': '#e4f3f5', '--surface-hover': '#d6ecef', '--surface-active': '#c8e4e8',
+        '--raised': '#ffffff', '--border': 'rgba(0,120,130,0.10)', '--border-strong': 'rgba(0,120,130,0.19)',
+        '--text': '#0b1d24', '--text-dim': '#3f6470', '--text-faint': '#7d9aa4',
+        '--accent': '#00a396', '--accent-2': '#d6189f'
       }
     },
     aurora: {
       name: 'Aurora',
       desc: 'Gradients and ambient light',
-      forceDark: true,
       dark: {
         '--strip': '#061214', '--toolbar': '#0b1a1f', '--surface': '#12262c', '--surface-hover': '#183139', '--surface-active': '#1f3d47',
         '--raised': '#0f2126', '--border': 'rgba(120,255,214,0.08)', '--border-strong': 'rgba(120,255,214,0.16)',
         '--text': '#e7fbf6', '--text-dim': '#97c4ba', '--text-faint': '#5d8a80',
         '--accent': '#34d399', '--accent-2': '#a78bfa'
+      },
+      light: {
+        '--strip': '#dff0eb', '--toolbar': '#f2faf8', '--surface': '#e3f2ee', '--surface-hover': '#d5ebe4', '--surface-active': '#c7e3da',
+        '--raised': '#ffffff', '--border': 'rgba(20,110,90,0.10)', '--border-strong': 'rgba(20,110,90,0.19)',
+        '--text': '#0d221e', '--text-dim': '#43665e', '--text-faint': '#7f9e97',
+        '--accent': '#0f9f6e', '--accent-2': '#7c5cf0'
       }
     },
     arcade: {
       name: 'Arcade',
       desc: 'Playful colour and bounce',
-      forceDark: true,
       dark: {
         '--strip': '#140a26', '--toolbar': '#1e1038', '--surface': '#2a1850', '--surface-hover': '#35205f', '--surface-active': '#40286f',
         '--raised': '#241444', '--border': 'rgba(255,214,102,0.10)', '--border-strong': 'rgba(255,214,102,0.20)',
         '--text': '#fff6e8', '--text-dim': '#cdb8e8', '--text-faint': '#8a74ad',
         '--accent': '#ff4fa3', '--accent-2': '#ffd23f'
+      },
+      light: {
+        '--strip': '#efe5fa', '--toolbar': '#faf5ff', '--surface': '#f0e6fb', '--surface-hover': '#e6d9f6', '--surface-active': '#dac8f1',
+        '--raised': '#ffffff', '--border': 'rgba(120,60,170,0.10)', '--border-strong': 'rgba(120,60,170,0.19)',
+        '--text': '#24123f', '--text-dim': '#5e4a80', '--text-faint': '#9a89b5',
+        '--accent': '#e0257f', '--accent-2': '#c98a00'
       }
     },
     minimal: {

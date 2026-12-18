@@ -124,7 +124,7 @@ function launch(profile) {
   const packaged = process.env.VEXA_E2E_APP;
   const args = [...(packaged ? [] : ['.']), `--remote-debugging-port=${PORT}`, ...EXTRA_ARGS];
   if (process.platform === 'linux' && process.getuid && process.getuid() === 0) args.push('--no-sandbox');
-  app = spawn(packaged || ELECTRON, args, { cwd: ROOT, env: { ...process.env, VEXA_PROFILE: profile }, stdio: ['ignore', 'pipe', 'pipe'] });
+  app = spawn(packaged || ELECTRON, args, { cwd: ROOT, env: { ...process.env, VEXA_PROFILE: profile, VEXA_FAKE_SCAN: process.env.VEXA_E2E_APP ? process.env.VEXA_FAKE_SCAN : '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   app.stderr.on('data', (d) => {
     const s = String(d);
     if (process.env.VEXA_E2E_VERBOSE && !/dbus|Fontconfig|NODE_OPTION/.test(s)) process.stderr.write(s);
@@ -453,6 +453,28 @@ async function main() {
     await waitFor(async () => !(await state()).popup, { label: 'panel closed' });
     const a = await active();
     assert(a.title === 'Vexa Test Home', 'still on the page (download did not navigate)');
+  });
+
+  await check('download scanning: temporary name until clean; a virus is deleted and shown as blocked', async () => {
+    assert(!fs.existsSync(path.join(dlDir, 'vexa-test.bin.vexa-scan')), 'no temporary file left after a clean download');
+    const page = await tabTarget((u) => u === site + '/', 'home');
+    await page.eval(`(() => { const a = document.createElement('a'); a.href = '/download-eicar'; document.body.appendChild(a); a.click(); })()`);
+    await waitFor(() => {
+      const d = JSON.parse(fs.readFileSync(path.join(profile, 'downloads.json'), 'utf8'));
+      const r = d.items.find((x) => x.filename === 'eicar-test.com');
+      return r && r.state === 'blocked' && /EICAR/.test(r.threat);
+    }, { label: 'recorded as blocked with the threat name', timeout: 15000 });
+    assert(!fs.existsSync(path.join(dlDir, 'eicar-test.com')) && !fs.existsSync(path.join(dlDir, 'eicar-test.com.vexa-scan')), 'blocked file deleted, never had its real name');
+    const clean = JSON.parse(fs.readFileSync(path.join(profile, 'downloads.json'), 'utf8')).items.find((x) => x.filename === 'vexa-test.bin');
+    assert(clean && clean.state === 'completed' && clean.scan === 'clean', 'clean download marked scanned: ' + JSON.stringify(clean));
+    if (process.platform === 'win32') assert(fs.existsSync(path.join(dlDir, 'vexa-test.bin') + ':Zone.Identifier'), 'mark of the web on the finished file');
+    if ((await state()).popup !== 'downloads') await chrome.eval(`document.querySelector('#downloads-btn').click()`);
+    await waitFor(async () => (await state()).popup === 'downloads', { label: 'panel' });
+    const ov = await tabTarget((u) => u.includes('overlay/index.html') && !u.includes('mode=status'), 'overlay');
+    await waitFor(() => ov.eval(`[...document.querySelectorAll('.dl-meta')].some((m) => m.textContent.startsWith('Blocked: Virus'))`), { label: 'panel shows Blocked' });
+    ov.close();
+    await chrome.eval(`document.querySelector('#downloads-btn').click()`);
+    await waitFor(async () => !(await state()).popup, { label: 'panel closed' });
   });
 
   await check('app menu opens and runs actions', async () => {
@@ -800,6 +822,60 @@ async function main() {
     await waitFor(async () => !(await state()).tabs.some((t) => t.id === pinId), { label: 'closed' });
   });
 
+  await check('tab groups: group, add, rename, collapse (active tab moves out), saved, drag out, ungroup', async () => {
+    const ids = [];
+    for (let i = 0; i < 3; i++) {
+      await chrome.key('t', { ctrl: true });
+      await sleep(150);
+      ids.push((await state()).activeId);
+    }
+    const [a, b, c] = ids;
+    const gid = await chrome.eval(`window.vexaChrome.cmd('group-tab', { tabId: ${a} })`);
+    assert(typeof gid === 'string', 'group created: ' + gid);
+    // The new group's name editor opens; leave it.
+    await waitFor(() => chrome.eval(`!!document.querySelector('.tab-group[data-gid="${gid}"] .tg-input')`), { label: 'name editor opens for a new group' });
+    await chrome.eval(`document.querySelector('.tg-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
+    await chrome.eval(`window.vexaChrome.cmd('group-tab', { tabId: ${c}, groupId: ${JSON.stringify(gid)} })`);
+    let s = await waitFor(async () => {
+      const x = await state();
+      const ia = x.tabs.findIndex((t) => t.id === a);
+      return x.tabs[ia + 1]?.id === c && x.tabs[ia + 1].groupId === gid && x;
+    }, { label: 'added tab moves next to its group' });
+    await chrome.eval(`window.vexaChrome.cmd('group-update', { groupId: ${JSON.stringify(gid)}, name: 'Research', color: 'green' })`);
+    await waitFor(() => chrome.eval(`(() => { const g = document.querySelector('.tab-group[data-gid="${gid}"]'); return g && g.textContent === 'Research' && g.dataset.color === 'green' && g.nextElementSibling.dataset.id === '${a}' && document.querySelector('.tab[data-id="${c}"]').classList.contains('group-end'); })()`), { label: 'chip named, coloured, before the group' });
+    // Collapse while a grouped tab is active: Vexa shows a tab outside the group, and hides the group's tabs.
+    await chrome.eval(`window.vexaChrome.cmd('activate-tab', { tabId: ${c} })`);
+    await chrome.eval(`window.vexaChrome.cmd('group-update', { groupId: ${JSON.stringify(gid)}, collapsed: true })`);
+    s = await waitFor(async () => {
+      const x = await state();
+      return x.activeId !== a && x.activeId !== c && x.groups.find((g) => g.id === gid)?.collapsed && x;
+    }, { label: 'collapsed; active tab moved out' });
+    await waitFor(() => chrome.eval(`getComputedStyle(document.querySelector('.tab[data-id="${a}"]')).display === 'none'`), { label: 'grouped tabs hidden' });
+    await waitFor(() => /"group":\s*\{[^}]*"name":\s*"Research"/.test(fs.readFileSync(path.join(profile, 'session.json'), 'utf8')), { label: 'group saved in session.json' });
+    // Activating a tab of a collapsed group expands it.
+    await chrome.eval(`window.vexaChrome.cmd('activate-tab', { tabId: ${a} })`);
+    await waitFor(async () => !(await state()).groups.find((g) => g.id === gid).collapsed, { label: 'expanded on activate' });
+    // Dragging a tab away from its group takes it out.
+    await chrome.eval(`window.vexaChrome.cmd('move-tab', { tabId: ${c}, index: 999 })`);
+    await waitFor(async () => (await state()).tabs.find((t) => t.id === c).groupId === null, { label: 'dragged out of the group' });
+    await chrome.eval(`window.vexaChrome.cmd('ungroup-tab', { tabId: ${a} })`);
+    await waitFor(async () => !(await state()).groups.length && (await chrome.eval(`!document.querySelector('.tab-group')`)), { label: 'empty group removed' });
+    for (const id of ids) await chrome.eval(`window.vexaChrome.cmd('close-tab', { tabId: ${id} })`);
+  });
+
+  await check('developer mode: tab memory/CPU only when turned on', async () => {
+    const id = (await state()).activeId;
+    assert((await chrome.eval(`window.vexaChrome.cmd('tab-stats', { tabId: ${id} })`)) === null, 'off by default');
+    await typeAndGo('vexa://settings/#developer');
+    const sp0 = await tabTarget((u) => u.startsWith('vexa://settings'), 'settings');
+    await waitFor(() => sp0.eval(`!!window.vexa && !!document.querySelector('[data-setting=developerMode]')`), { label: 'developer section' });
+    await sp0.eval(`vexa.call('settings.set', 'developerMode', true)`);
+    await waitFor(async () => (await state()).settings.developerMode === true, { label: 'state carries developer mode' });
+    const st = await chrome.eval(`window.vexaChrome.cmd('tab-stats', { tabId: ${id} })`);
+    assert(st && st.pid > 0 && st.memoryMB > 0 && typeof st.cpu === 'number', 'stats: ' + JSON.stringify(st));
+    await sp0.eval(`vexa.call('settings.set', 'developerMode', false)`);
+  });
+
   await check('clear browsing data from settings', async () => {
     await typeAndGo('vexa://settings/#privacy');
     const sp = await tabTarget((u) => u.startsWith('vexa://settings'), 'settings');
@@ -890,8 +966,9 @@ async function main() {
     bp.close();
     await chrome.key('j', { ctrl: true });
     const dp = await tabTarget((u) => u.startsWith('vexa://downloads'), 'downloads page');
-    const nm = await waitFor(() => dp.eval(`document.querySelector('.dl-name') && document.querySelector('.dl-name').textContent`), { label: 'download row' });
-    assert(nm === 'vexa-test.bin', 'downloads page lists the file');
+    const names = await waitFor(() => dp.eval(`document.querySelector('.dl-name') && [...document.querySelectorAll('.dl-name')].map((x) => x.textContent)`), { label: 'download rows' });
+    assert(names.includes('vexa-test.bin'), 'downloads page lists the file: ' + names);
+    assert(await dp.eval(`[...document.querySelectorAll('.dl-meta')].some((m) => m.textContent.startsWith('Blocked:'))`), 'downloads page shows the blocked one');
     screenshot('14-downloads');
     dp.close();
   });
@@ -1258,19 +1335,18 @@ async function main() {
     ntp.close();
   });
 
-  await check('New Tab: Customize tabs, widgets, favorites, Space wallpaper', async () => {
+  await check('New Tab: Customize tabs, widgets, Space wallpaper (no Favorites widget)', async () => {
     await typeAndGo('vexa://newtab/#customize=layout');
     const ntp = await visibleTarget((u) => u.startsWith('vexa://newtab'), 'ntp');
-    await waitFor(() => ntp.eval(`!document.querySelector('#drawer').hidden && !document.querySelector('[data-pane=layout]').hidden && document.querySelectorAll('.wl-row').length === 7`), { label: 'drawer opened on the Layout tab' });
-    await ntp.eval(`vexa.call('ntp.addFavorite', { url: ${JSON.stringify(site + '/page2')}, title: 'Fav Two' })`);
+    await waitFor(() => ntp.eval(`!document.querySelector('#drawer').hidden && !document.querySelector('[data-pane=layout]').hidden && document.querySelectorAll('.wl-row').length === 6 && !document.querySelector('.wl-row[data-w=favorites]') && !document.querySelector('[data-widget=favorites]')`), { label: 'drawer opened on the Layout tab' });
     await ntp.eval(`vexa.call('ntp.set', { layout: 'dashboard', recent: true, order: ['search', 'recent', 'favorites', 'shortcuts', 'collections', 'spaces', 'weather'] })`);
-    await waitFor(() => ntp.eval(`document.body.classList.contains('layout-dashboard') && [...document.querySelectorAll('#widgets > [data-widget]')].map((e) => e.dataset.widget).join() === 'search,recent,favorites,shortcuts,collections,spaces,weather' && !document.querySelector('[data-widget=recent]').hidden && document.querySelector('#favorites .tile-title').textContent === 'Fav Two'`), { label: 'dashboard layout, order and favorite' });
+    await waitFor(() => ntp.eval(`document.body.classList.contains('layout-dashboard') && [...document.querySelectorAll('#widgets > [data-widget]')].map((e) => e.dataset.widget).join() === 'search,recent,shortcuts,collections,spaces,weather' && !document.querySelector('[data-widget=recent]').hidden`), { label: 'dashboard layout and order' });
     // A wallpaper for the current Space only.
     const sp = await ntp.eval(`vexa.call('spaces.list')`);
     const space = sp.spaces.find((x) => x.id === sp.tabSpace);
     await ntp.eval(`vexa.call('spaces.update', ${JSON.stringify(space.id)}, { look: { wallpaper: { kind: 'gallery', id: 'tide' } } })`);
     await waitFor(async () => (await ntp.eval(`vexa.call('ntp.get')`)).current?.id === 'tide', { label: 'Space wallpaper' });
-    await ntp.eval(`vexa.call('ntp.set', { layout: 'centered', recent: false, favoritesList: [], order: ['search', 'favorites', 'shortcuts', 'recent', 'collections', 'spaces', 'weather'] })`);
+    await ntp.eval(`vexa.call('ntp.set', { layout: 'centered', recent: false, order: ['search', 'shortcuts', 'recent', 'collections', 'spaces', 'weather', 'favorites'] })`);
     ntp.close();
   });
 

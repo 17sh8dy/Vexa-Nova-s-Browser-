@@ -68,8 +68,13 @@ test('Google compatibility helpers are narrow', () => {
 
 test('Atmosphere palettes resolve to CSS variables', () => {
   assert.deepStrictEqual(palettes.resolve({ palette: 'vexa' }, true).vars, {}, 'Vexa = the stock theme');
-  const cyber = palettes.resolve({ palette: 'cyber' }, false);
-  assert.ok(cyber.dark && cyber.vars['--strip'] && cyber.vars['--accent'] === '#00e5d4', 'forced-dark palette with its own accent');
+  const cyber = palettes.resolve({ palette: 'cyber' }, true);
+  assert.ok(cyber.dark && cyber.vars['--strip'] && cyber.vars['--accent'] === '#00e5d4', 'palette with its own accent');
+  // 0.92: every palette follows the Theme setting (Light made no difference to Aurora & co. before).
+  for (const name of Object.keys(palettes.PALETTES).filter((n) => n !== 'vexa')) {
+    const light = palettes.resolve({ palette: name }, false);
+    assert.ok(!light.dark && light.vars['--strip'] && light.vars['--strip'] !== palettes.resolve({ palette: name }, true).vars['--strip'], name + ' has a light version');
+  }
   const custom = palettes.resolve({ palette: 'vexa', accent: '#ff0000' }, true).vars;
   assert.strictEqual(custom['--accent'], '#ff0000');
   assert.match(custom['--accent-soft'], /^rgba\(255, 0, 0, /);

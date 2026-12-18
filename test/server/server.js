@@ -51,6 +51,8 @@ function handler(req, res) {
       return send(200, 'text/html', page('Second Page', '<h1>Page two</h1><a id="home" href="/">Back home</a>'));
     case '/opener':
       return send(200, 'text/html', page('Opener Check', '<h1 id="r">checking</h1><script>document.getElementById("r").textContent = window.opener ? "has-opener" : "no-opener"</script>'));
+    case '/download-eicar': // harmless bytes; the e2e run's fake scanner flags the file by its name
+      return send(200, 'application/octet-stream', Buffer.from('not really a virus'), { 'content-disposition': 'attachment; filename="eicar-test.com"' });
     case '/download':
       return send(200, 'application/octet-stream', Buffer.alloc(256 * 1024, 7), { 'content-disposition': 'attachment; filename="vexa-test.bin"' });
     case '/slow':
