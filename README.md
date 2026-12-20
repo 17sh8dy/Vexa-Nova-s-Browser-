@@ -3,8 +3,8 @@
 Vexa is Nova's desktop web browser: a real Chromium-engine browser with its own
 interface, privacy defaults and violet Nova identity.
 
-> Status: **0.92.0** — tab groups, virus scanning for downloads (Windows Security), a Theme setting that
-> lightens or darkens every look, developer mode, and New Tab fixes. Release notes: [docs/RELEASE-NOTES-0.92.0.md](docs/RELEASE-NOTES-0.92.0.md)
+> Status: **0.92.1** — tab groups, virus scanning for downloads (Windows Security), a Theme setting that
+> lightens or darkens every look, developer mode, and New Tab fixes. Release notes: [docs/RELEASE-NOTES-0.92.1.md](docs/RELEASE-NOTES-0.92.1.md)
 > (0.90, the Experience Update: [docs/RELEASE-NOTES-0.90.0.md](docs/RELEASE-NOTES-0.90.0.md)).
 > See [Known limitations](#known-limitations).
 
@@ -41,7 +41,7 @@ npm start          # launches Vexa
 npm run dist:win
 ```
 
-Produces `dist\Vexa-Setup-0.92.0.exe` (installer) and `dist\Vexa-Portable-0.92.0.exe`.
+Produces `dist\Vexa-Setup-0.92.1.exe` (installer) and `dist\Vexa-Portable-0.92.1.exe`.
 The exe isn't code-signed, so Windows SmartScreen will warn ("More info → Run anyway").
 
 ---
