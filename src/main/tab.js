@@ -168,7 +168,14 @@ class Tab {
         this._showFocusBlock(url);
       }
     };
-    wc.on('will-navigate', (e) => focusGuard(e, e.url, e.isMainFrame));
+    wc.on('will-navigate', (e) => {
+      // Vexa Shields: a page can't throw itself away for a "please allow ads" wall.
+      if (e.isMainFrame && shields.blocksAdWall(wc.getURL(), e.url, wc.session)) {
+        e.preventDefault();
+        return;
+      }
+      focusGuard(e, e.url, e.isMainFrame);
+    });
     wc.on('will-redirect', (e) => focusGuard(e, e.url, e.isMainFrame));
 
     wc.on('did-start-navigation', (details) => {

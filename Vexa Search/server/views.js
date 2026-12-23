@@ -70,6 +70,26 @@ function displayUrl(url) {
   } catch { return { host: url, crumbs: '' }; }
 }
 
+// The same search on other engines. Plain links: nothing is sent unless one is clicked.
+const ELSEWHERE = [
+  ['DuckDuckGo', 'https://duckduckgo.com/?q='],
+  ['Google', 'https://www.google.com/search?q='],
+  ['Brave', 'https://search.brave.com/search?q='],
+  ['Bing', 'https://www.bing.com/search?q=']
+];
+const elsewhere = (q, lead) => `<p class="elsewhere"><span>${lead}</span> ${ELSEWHERE.map(([name, url]) => `<a href="${esc(url + encodeURIComponent(q))}" rel="noopener noreferrer">${name}</a>`).join('')}</p>`;
+
+function siteCard(site) {
+  const d = displayUrl(site.url);
+  return `<a class="sitecard" href="${esc(site.url)}" rel="noopener noreferrer">
+  <span class="fav" aria-hidden="true">${esc(site.name[0])}</span>
+  <span class="sc-text"><b>${esc(site.name)}</b><span>${esc(site.description)}</span><span class="host">${esc(d.host)}</span></span>
+  <span class="sc-tag">Website</span>
+</a>`;
+}
+
+const answerCard = (a) => `<section class="answer" aria-label="Answer"><p>${esc(a.question)} =</p><strong>${esc(a.answer)}</strong></section>`;
+
 function resultsPage(q, res, stats) {
   const items = res.results.map((r) => {
     const d = displayUrl(r.url);
@@ -82,21 +102,27 @@ function resultsPage(q, res, stats) {
 </li>`;
   }).join('\n');
 
+  const more = res.corrected ? '' : res.exact ? '&amp;exact=1' : '';
   const pages = Math.ceil(res.total / res.pageSize);
   const nav = pages > 1 ? `<nav class="pager" aria-label="Pages">
-  ${res.page > 1 ? `<a href="/search?q=${encodeURIComponent(q)}&amp;page=${res.page - 1}">‹ Previous</a>` : '<span></span>'}
+  ${res.page > 1 ? `<a href="/search?q=${encodeURIComponent(q)}&amp;page=${res.page - 1}${more}">‹ Previous</a>` : '<span></span>'}
   <span class="pg">Page ${res.page} of ${pages}</span>
-  ${res.page < pages ? `<a href="/search?q=${encodeURIComponent(q)}&amp;page=${res.page + 1}">Next ›</a>` : '<span></span>'}
+  ${res.page < pages ? `<a href="/search?q=${encodeURIComponent(q)}&amp;page=${res.page + 1}${more}">Next ›</a>` : '<span></span>'}
 </nav>` : '';
 
   const dym = res.suggestion ? `<p class="dym">Did you mean <a href="/search?q=${encodeURIComponent(res.suggestion)}">${esc(res.suggestion)}</a>?</p>` : '';
+  const fixed = res.corrected ? `<p class="dym">Showing results for <b>${esc(res.corrected)}</b>. <a href="/search?q=${encodeURIComponent(q)}&amp;exact=1">Search for “${esc(q)}” instead</a></p>` : '';
+  const top = res.page === 1 && res.site ? siteCard(res.site) : '';
+  const thin = res.mode === 'or' || res.total < 5;
   const orNote = res.mode === 'or' && res.total ? '<p class="note">No page had every word, so these match some of them.</p>' : '';
 
-  const body = res.total ? `<p class="count">${fmtCount(res.total)} result${res.total === 1 ? '' : 's'} <span>(${res.ms} ms)</span></p>${dym}${orNote}
-<ol class="results">${items}</ol>${nav}` : `${dym}<div class="empty">
+  // A sum or a conversion is the whole answer; pages that happen to contain "12" are noise.
+  const body = res.answer ? `${answerCard(res.answer)}${elsewhere(q, 'Search for this on')}` : res.total ? `<p class="count">${fmtCount(res.total)} result${res.total === 1 ? '' : 's'} <span>(${res.ms} ms)</span></p>${fixed}${dym}${orNote}${top}${thin ? elsewhere(q, 'Few matches here. Try this search on') : ''}
+<ol class="results">${items}</ol>${nav}${thin ? '' : elsewhere(q, 'Not what you wanted? Try')}` : `${dym}${top}<div class="empty">
   <h2>No results for “${esc(q)}”</h2>
   <p>Vexa Search is in beta and has indexed ${fmtCount(stats.documents)} pages so far, so it may not know this yet.</p>
   <ul><li>Check the spelling, or try fewer or more general words.</li><li>Remove quotes, <code>-word</code> or <code>site:</code> filters.</li></ul>
+  ${elsewhere(q, 'Try this search on')}
 </div>`;
 
   return layout({
@@ -124,9 +150,10 @@ function aboutPage(stats) {
 <li><code>"exact phrase"</code> finds the words together, in order.</li>
 <li><code>-word</code> leaves out pages containing that word.</li>
 <li><code>site:example.com</code> searches one site.</li>
+<li>Sums and conversions are answered on the page: <code>15% of 80</code>, <code>10 km to miles</code>.</li>
 </ul>
 <h2>Privacy</h2>
-<p>This search page sets no cookies and keeps no search history.</p>
+<p>This search page sets no cookies and keeps no search history. The links to other search engines send them your search only if you click one.</p>
 </main>
 ${footer()}`
   });

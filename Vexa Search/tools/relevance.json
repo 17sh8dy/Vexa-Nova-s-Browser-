@@ -1,5 +1,5 @@
 {
-  "_comment": "Judged queries for tools/eval.js. `relevant` = regexes over result URLs that count as a correct answer. Navigational queries have one right answer; informational ones list every good page. Judgments written 2026-11-13 by Claude; Brandon can add more. 2026-11-13: widened 3 judgments (node.js /learn without /en, Nova /privacy, W3Schools Python) after seeing real index contents; applied to both rankers.",
+  "_comment": "Judged queries for tools/eval.js. `relevant` = regexes over result URLs that count as a correct answer. Navigational queries have one right answer; informational ones list every good page. Judgments written 2026-11-13 by Claude; Brandon can add more. 2026-11-13: widened 3 judgments (node.js /learn without /en, Nova /privacy, W3Schools Python) after seeing real index contents; applied to both rankers. 2026-12-23: 28 everyday queries added for 0.93, judged before running them.",
   "queries": [
     {
       "q": "vexa",
@@ -289,6 +289,207 @@
       "type": "nav",
       "relevant": [
         "^https://www\\.smithsonianmag\\.com/"
+      ]
+    },
+    {
+      "q": "black hole",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Black_hole$"
+      ]
+    },
+    {
+      "q": "what is a black hole",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Black_hole$"
+      ]
+    },
+    {
+      "q": "world war 2",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/World_War_II$"
+      ]
+    },
+    {
+      "q": "ww2",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/World_War_II$"
+      ]
+    },
+    {
+      "q": "electric cars",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Electric_car$"
+      ]
+    },
+    {
+      "q": "president of france",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/President_of_France$"
+      ]
+    },
+    {
+      "q": "how does photosynthesis work",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Photosynthesis$"
+      ]
+    },
+    {
+      "q": "pythagorean theorem",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Pythagorean_theorem$"
+      ]
+    },
+    {
+      "q": "chocolate chip cookies",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Chocolate_chip_cookie$"
+      ]
+    },
+    {
+      "q": "the last of us",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/The_Last_of_Us(_\\(.*\\))?$"
+      ]
+    },
+    {
+      "q": "speed of light",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Speed_of_light$"
+      ]
+    },
+    {
+      "q": "great wall of china",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Great_Wall_of_China$"
+      ]
+    },
+    {
+      "q": "taylor swift",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Taylor_Swift$"
+      ]
+    },
+    {
+      "q": "planets in the solar system",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Solar_System$"
+      ]
+    },
+    {
+      "q": "what is inflation",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Inflation$"
+      ]
+    },
+    {
+      "q": "capybara",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Capybara$"
+      ]
+    },
+    {
+      "q": "how do vaccines work",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Vaccine$"
+      ]
+    },
+    {
+      "q": "vpn",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Virtual_private_network$"
+      ]
+    },
+    {
+      "q": "gpu",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Graphics_processing_unit$"
+      ]
+    },
+    {
+      "q": "gta 6",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Grand_Theft_Auto_VI$"
+      ]
+    },
+    {
+      "q": "machine learning",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Machine_learning$"
+      ]
+    },
+    {
+      "q": "dinosaurs",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Dinosaur$"
+      ]
+    },
+    {
+      "q": "albert einstein",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Albert_Einstein$"
+      ]
+    },
+    {
+      "q": "pythn programming language",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Python_\\(programming_language\\)$",
+        "^https://www\\.python\\.org/$"
+      ]
+    },
+    {
+      "q": "minecarft",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Minecraft$",
+        "^https://www\\.minecraft\\.net/"
+      ]
+    },
+    {
+      "q": "roblox",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Roblox$",
+        "^https://www\\.roblox\\.com/"
+      ]
+    },
+    {
+      "q": "nintendo switch 2",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Nintendo_Switch_2$",
+        "^https://www\\.nintendo\\.com/.*switch-?2"
+      ]
+    },
+    {
+      "q": "moon landing",
+      "type": "everyday",
+      "relevant": [
+        "^https://en\\.wikipedia\\.org/wiki/Moon_landing$",
+        "^https://en\\.wikipedia\\.org/wiki/Apollo_11$"
       ]
     }
   ]

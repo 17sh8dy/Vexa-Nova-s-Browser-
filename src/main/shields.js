@@ -13,11 +13,14 @@ const rules = require('./shields-rules');
 
 const { PROTECTIONS } = rules;
 const EMPTY_STATS = () => ({ ads: 0, trackers: 0, cookies: 0, fingerprinting: 0, https: 0, params: 0, popups: 0, malicious: 0 });
+// What Shields did for one page. `seen` holds what was already counted: pages retry a blocked
+// request for as long as they're open, and each thing is only counted the first time.
+const newPage = () => ({ stats: EMPTY_STATS(), seen: new Set() });
 
 class Shields extends EventEmitter {
   constructor() {
     super();
-    this.tabs = new Map(); // webContents id -> { stats, isPrivate, session, onChange, timer, mainRequestId, fpSeen:Set }
+    this.tabs = new Map(); // webContents id -> { page, pending, isPrivate, session, onChange, timer, mainRequestId }
     this.sessionState = new WeakMap(); // session -> { key, privateSites: Map, httpOnly: Set, upgraded: Map, proceed: Set }
     this.maliciousBlocks = new Map(); // webContents id -> blocked main-frame URL
     this.totals = null;
@@ -32,7 +35,7 @@ class Shields extends EventEmitter {
   state(ses) {
     let s = this.sessionState.get(ses);
     if (!s) {
-      s = { key: crypto.randomBytes(32), privateSites: new Map(), httpOnly: new Set(), upgraded: new Map(), proceed: new Set(), isPrivate: false };
+      s = { key: crypto.randomBytes(32), privateSites: new Map(), httpOnly: new Set(), upgraded: new Map(), proceed: new Set(), recovery: new Set(), isPrivate: false };
       this.sessionState.set(ses, s);
     }
     return s;
@@ -99,7 +102,16 @@ class Shields extends EventEmitter {
   // ------------------------------------------------------------------ tabs + counting
   attachTab(wc, { isPrivate, session, onChange }) {
     const id = wc.id;
-    this.tabs.set(id, { stats: EMPTY_STATS(), isPrivate, session, onChange, timer: null, mainRequestId: null, fpSeen: new Set() });
+    // `page` is the page on screen; `pending` collects what happens to a navigation that has
+    // started but not arrived yet. The count only starts over when the new page is really there,
+    // so a download, a cancelled load or a slow site never wipes the number of the current page.
+    this.tabs.set(id, { page: newPage(), pending: null, isPrivate, session, onChange, timer: null, mainRequestId: null });
+    wc.on('did-navigate', () => this.commitPage(id));
+    wc.on('did-fail-load', (_e, code, _d, _url, isMainFrame) => {
+      if (!isMainFrame) return;
+      if (code !== -3) this.commitPage(id); // the error page replaces the old one
+      else if (this.tabs.get(id)) this.tabs.get(id).pending = null; // aborted: still on the old page
+    });
     wc.once('destroyed', () => {
       const t = this.tabs.get(id);
       if (t) clearTimeout(t.timer);
@@ -109,21 +121,33 @@ class Shields extends EventEmitter {
   }
 
   stats(wcId) {
-    return this.tabs.get(wcId)?.stats || EMPTY_STATS();
+    return this.tabs.get(wcId)?.page.stats || EMPTY_STATS();
   }
 
-  resetStats(wcId) {
+  /** The tab now shows a new page: its count is what was collected on the way there. */
+  commitPage(wcId) {
     const t = this.tabs.get(wcId);
     if (!t) return;
-    t.stats = EMPTY_STATS();
-    t.fpSeen = new Set();
+    t.page = t.pending || newPage();
+    t.pending = null;
     this._notify(t);
   }
 
-  count(wcId, kind, n = 1) {
+  /**
+   * Count something Shields did.
+   * @param {string} [what]   what was blocked (a URL or host): counted once per page
+   * @param {boolean} [main]  belongs to the page being loaded, not the one on screen
+   */
+  count(wcId, kind, n = 1, { what = '', main = false } = {}) {
     const t = this.tabs.get(wcId);
     if (!t || !n) return;
-    t.stats[kind] += n;
+    const page = main ? t.pending || t.page : t.page;
+    if (what) {
+      const key = kind + ' ' + rules.countKey(kind, what);
+      if (page.seen.has(key) || page.seen.size >= 5000) return;
+      page.seen.add(key);
+    }
+    page.stats[kind] += n;
     if (!t.isPrivate && this.totals) {
       this.totals.data.blocked += n;
       this.totals.save();
@@ -162,9 +186,7 @@ class Shields extends EventEmitter {
     if (isMain && tab && tab.mainRequestId !== d.id) {
       // A new page (redirects keep the same request id, so their counts are kept).
       tab.mainRequestId = d.id;
-      tab.stats = EMPTY_STATS();
-      tab.fpSeen = new Set();
-      this._notify(tab);
+      tab.pending = newPage();
     }
     const st = this.state(ses);
     const host = hostOf(d.url);
@@ -174,13 +196,13 @@ class Shields extends EventEmitter {
       // Dangerous sites: stop the navigation; the tab shows a warning page.
       if (settings.get('shields').malicious && p.malicious !== false && !st.proceed.has(host) && rules.isMaliciousHost(host)) {
         if (wcId != null) this.maliciousBlocks.set(wcId, d.url);
-        this.count(wcId, 'malicious');
+        this.count(wcId, 'malicious', 1, { main: true });
         return { cancel: true };
       }
       if (p.params) {
         const { url, removed } = rules.stripTrackingParams(d.url);
         if (removed) {
-          this.count(wcId, 'params', removed);
+          this.count(wcId, 'params', removed, { main: true });
           return { redirectURL: url };
         }
       }
@@ -189,7 +211,7 @@ class Shields extends EventEmitter {
         if (https) {
           st.upgraded.set(https, d.url);
           if (st.upgraded.size > 500) st.upgraded.delete(st.upgraded.keys().next().value);
-          this.count(wcId, 'https');
+          this.count(wcId, 'https', 1, { main: true });
           return { redirectURL: https };
         }
       }
@@ -201,25 +223,62 @@ class Shields extends EventEmitter {
     const p = this.forUrl(topUrl, ses);
     if (!p.enabled) return {};
     if (p.malicious && rules.isMaliciousHost(host)) {
-      this.count(wcId, 'malicious');
+      this.count(wcId, 'malicious', 1, { what: d.url });
       return { cancel: true };
     }
     const reqSite = siteOf(host);
     const topSite = siteOf(hostOf(topUrl));
     if (!reqSite || reqSite === topSite) return {}; // only third parties are blocked
-    const kind = rules.classify(d.url);
+    let kind = rules.classify(d.url);
+    if (!kind && p.ads) {
+      // Ad-recovery services on throwaway domains: one recognised request gives the whole
+      // domain away, for this site and until Vexa closes.
+      const key = topSite + ' ' + reqSite;
+      if (st.recovery.has(key)) kind = 'ads';
+      else if (rules.isAdRecovery(d.url, hostOf(topUrl))) {
+        this._rememberRecovery(st, topSite, reqSite);
+        kind = 'ads';
+      }
+    }
     if (kind && p[kind]) {
-      this.count(wcId, kind);
+      this.count(wcId, kind, 1, { what: d.url });
       return { cancel: true };
     }
     if (d.resourceType === 'subFrame' && p.params) {
       const { url, removed } = rules.stripTrackingParams(d.url);
       if (removed) {
-        this.count(wcId, 'params', removed);
+        this.count(wcId, 'params', removed, { what: d.url });
         return { redirectURL: url };
       }
     }
     return {};
+  }
+
+  /** The page contains an ad-recovery loader from this URL (seen by the page preload): stop that domain on this site. */
+  noteAdRecovery(ses, topUrl, src) {
+    const topSite = siteOf(hostOf(topUrl));
+    const site = siteOf(hostOf(src));
+    if (!site || !topSite || site === topSite || !this.forSite(topSite, ses).ads) return;
+    this._rememberRecovery(this.state(ses), topSite, site);
+  }
+
+  _rememberRecovery(st, topSite, site) {
+    if (rules.SHARED_HOSTING.has(site)) return; // half the web's scripts live there: never block it whole
+    st.recovery.add(topSite + ' ' + site);
+    if (st.recovery.size > 1000) st.recovery.delete(st.recovery.values().next().value);
+  }
+
+  /** Called from webRequest.onHeadersReceived: a request that left before noteAdRecovery() ran is dropped here. */
+  blocksResponse(d, ses, topUrl) {
+    const topSite = siteOf(hostOf(topUrl));
+    if (!this.state(ses).recovery.has(topSite + ' ' + siteOf(hostOf(d.url))) || !this.forSite(topSite, ses).ads) return false;
+    this.count(d.webContentsId, 'ads', 1, { what: d.url });
+    return true;
+  }
+
+  /** A page trying to replace itself with an ad-recovery wall. Only for navigations the page started. */
+  blocksAdWall(pageUrl, targetUrl, ses) {
+    return /^https?:/i.test(pageUrl) && rules.isAdWall(targetUrl) && this.forUrl(pageUrl, ses).ads;
   }
 
   /** Should third-party cookies be stripped for this request (top-level page URL given)? */
@@ -270,9 +329,8 @@ class Shields extends EventEmitter {
   /** The page reported a fingerprinting API it was stopped from reading. Counted once per API per page. */
   fingerprintAttempt(wcId, api) {
     const t = this.tabs.get(wcId);
-    if (!t || t.fpSeen.has(api) || t.fpSeen.size > 20) return;
-    t.fpSeen.add(api);
-    this.count(wcId, 'fingerprinting');
+    if (!t) return;
+    this.count(wcId, 'fingerprinting', 1, { what: api });
   }
 
   // ------------------------------------------------------------------ popups

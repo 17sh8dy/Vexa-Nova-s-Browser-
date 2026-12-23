@@ -424,6 +424,10 @@ function register() {
       event.returnValue = { fingerprinting: false, googleCompat: false };
     }
   });
+  ipcMain.on('vexa:shields-recovery', (event, src) => {
+    if (event.senderFrame !== event.sender.mainFrame) return;
+    shields.noteAdRecovery(event.sender.session, event.senderFrame.url, str(src, 2000));
+  });
   ipcMain.on('vexa:shields-fp', (event, apiName) => {
     if (event.senderFrame !== event.sender.mainFrame) return;
     if (['canvas', 'webgl', 'audio'].includes(apiName)) shields.fingerprintAttempt(event.sender.id, apiName);

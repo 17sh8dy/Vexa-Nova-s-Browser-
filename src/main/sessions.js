@@ -171,7 +171,7 @@ function configureWebRequest(ses) {
     }
     const top = details.resourceType === 'mainFrame' ? '' : topLevelUrl(details);
     if (isThirdParty(details, top) && shields.blocksCookies(top, ses) && !isGoogleSignInButton(details)) {
-      if (headers.Cookie || headers.cookie) shields.count(details.webContentsId, 'cookies');
+      if (headers.Cookie || headers.cookie) shields.count(details.webContentsId, 'cookies', 1, { what: details.url });
       delete headers.Cookie;
       delete headers.cookie;
     }
@@ -185,6 +185,10 @@ function configureWebRequest(ses) {
 
   ses.webRequest.onHeadersReceived(filter, (details, callback) => {
     const top = details.resourceType === 'mainFrame' ? '' : topLevelUrl(details);
+    if (top && shields.blocksResponse(details, ses, top)) {
+      callback({ cancel: true });
+      return;
+    }
     if (!details.responseHeaders || !isThirdParty(details, top) || !shields.blocksCookies(top, ses) || isGoogleSignInButton(details)) {
       callback({});
       return;
@@ -195,7 +199,7 @@ function configureWebRequest(ses) {
       if (k.toLowerCase() !== 'set-cookie') responseHeaders[k] = v;
       else dropped = true;
     }
-    if (dropped) shields.count(details.webContentsId, 'cookies');
+    if (dropped) shields.count(details.webContentsId, 'cookies', 1, { what: details.url });
     callback({ responseHeaders });
   });
 }

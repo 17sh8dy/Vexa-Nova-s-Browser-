@@ -3,7 +3,7 @@
 //   - createServer(): a node:http server (standalone / development)
 //   - createHandler(): used directly by the Vexa browser for vexa://search/
 // Routes:
-//   GET /?q= or /search?q=  results page (page=N);  / without q = home
+//   GET /?q= or /search?q=  results page (page=N, exact=1 = don't fix typos);  / without q = home
 //   GET /api/search?q=      JSON results
 //   GET /api/suggest?q=     autocomplete (format=opensearch for browser format)
 //   GET /api/stats          index stats
@@ -41,6 +41,8 @@ function createHandler(db, { pageSize = 10, watchIndex = true } = {}) {
       const q = (url.searchParams.get('q') || '').slice(0, 256);
       const page = Math.min(50, Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1));
 
+      const exact = url.searchParams.get('exact') === '1';
+
       // Pick up a rebuilt index without restarting (crawl database only).
       if (watchIndex && searcher.indexedAt !== Number(db.prepare("SELECT value FROM meta WHERE key = 'indexed_at'").get()?.value || 0)) searcher.refreshStats();
 
@@ -51,11 +53,11 @@ function createHandler(db, { pageSize = 10, watchIndex = true } = {}) {
           return html(200, views.homePage(searcher.stats()));
         case '/search': {
           if (!q.trim()) return reply(302, 'text/plain', '', { location: '/' });
-          const r = searcher.search(q, { page, pageSize });
+          const r = { ...searcher.search(q, { page, pageSize, exact }), exact };
           return html(200, views.resultsPage(q, r, searcher.stats()));
         }
         case '/api/search': {
-          const r = searcher.search(q, { page, pageSize });
+          const r = { ...searcher.search(q, { page, pageSize, exact }), exact };
           r.results = r.results.map((x) => ({ ...x, snippet: x.snippet.map((s) => s.text).join('') }));
           return json(200, r);
         }

@@ -27,6 +27,41 @@ test('classify: ordinary sites are left alone', () => {
   }
 });
 
+test('ad recovery: recognised by the shape of the address, whatever the domain', () => {
+  const code = 'qwhvi331tyxywywwyri3jzyizsvy7yrqqywm8ywnln73ynvtyin43gvycyzyky2yz99qs7xfcy37y7n4yz99yzkymwyzykyl';
+  assert.ok(rules.isAdRecovery('https://gown.caringcereal.com/script/ZW1vamlwZWRpYS5vcmc.js', 'emojipedia.org'));
+  assert.ok(rules.isAdRecovery('https://any.example/script/ZW1vamlwZWRpYS5vcmc.js?essential=', 'www.emojipedia.org'));
+  assert.ok(rules.isAdRecovery(`https://0.gown.caringcereal.com/session/sw4/yzq/2c/ufu/emojipedia.org/tyo/${code}`, 'emojipedia.org'));
+  assert.ok(rules.isAdRecovery(`https://5.stg.lace.joyouscanoe.mobi/blog/nli/nzy/lva/minecraft.fandom.com/fzf/${code}`, 'minecraft.fandom.com'));
+  assert.ok(rules.isAdRecovery('https://worldrealize.com/public/js/g_17885aq/98g2lsm/a.js', 'www.theverge.com'));
+  assert.ok(rules.isAdRecovery('https://globalgloss.com/8aqc/au4xizv007j9yt2krvs9r11swgd2nclaa/mh1hgcgs7g9s2531r3azcj2vtljgt8tii/zbjta6z95tq6hwfpq8kguoo7rzh7pm3gpvwie8uo8sk1gbm4yxp3muh/aasawezuvltv7h9bnij6wzzcrmakun07v6kbp19916z3u/x.js', 'weather.com'));
+  for (const [u, top] of [
+    ['https://img.example/a1b2/d41d8cd98f00b204e9800998ecf8427e/0cc175b9c0f1b6a831c399e269772661/photo.jpg', 'example.com'], // hashed image store
+    ['https://cdn.example/script/ZW1vamlwZWRpYS5vcmc.js', 'example.com'], // named after some other site
+    ['https://cdn.example/script/jquery-3.7.1.js', 'example.com'],
+    ['https://web.archive.org/web/2026/https://emojipedia.org/faq', 'emojipedia.org'],
+    ['https://icons.example/ip3/emojipedia.org.ico', 'emojipedia.org'],
+    [`https://api.example/v1/sites/emojipedia.org/tyo/${code}`, 'emojipedia.org'],
+    ['https://cdn.example/public/js/main.js', 'example.com'],
+    ['not a url', 'example.com']
+  ]) assert.strictEqual(rules.isAdRecovery(u, top), false, u);
+});
+
+test('ad recovery hosts and walls', () => {
+  assert.strictEqual(rules.classify('https://4.html-load.cc/session/x'), 'ads');
+  assert.strictEqual(rules.classify('https://fundingchoicesmessages.google.com/i/pub-1'), 'ads');
+  assert.ok(rules.isAdWall('https://report.error-report.com/modal?eventId='));
+  assert.ok(rules.isAdWall('https://minecraft.fandom.com/wiki/Creeper?_as_bfa_retry=1'));
+  assert.strictEqual(rules.isAdWall('https://minecraft.fandom.com/wiki/Creeper'), false);
+});
+
+test('count: the same thing blocked again has the same key', () => {
+  assert.strictEqual(rules.countKey('ads', 'https://ib.adnxs.com/ut/v3/prebid?x=1'), rules.countKey('ads', 'https://ib.adnxs.com/ut/v3/prebid?x=2'));
+  assert.notStrictEqual(rules.countKey('ads', 'https://ib.adnxs.com/ut/v3'), rules.countKey('ads', 'https://ib.adnxs.com/getuid'));
+  assert.strictEqual(rules.countKey('cookies', 'https://a.example.com/1'), rules.countKey('cookies', 'https://b.example.com/2'));
+  assert.strictEqual(rules.countKey('fingerprinting', 'canvas'), 'canvas');
+});
+
 test('suffix matching is label-based', () => {
   assert.deepStrictEqual(rules.suffixes('a.b.example.com'), ['a.b.example.com', 'b.example.com', 'example.com']);
 });

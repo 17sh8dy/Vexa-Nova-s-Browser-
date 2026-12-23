@@ -205,3 +205,25 @@ test('ranking signals: navigational, language, utility pages, depth', () => {
   assert.equal(f('https://x.org/a', 'login', { title: 'Log in' }), f('https://x.org/a', 'login'));
   assert.ok(f('https://x.org/a/b/c/d', 'cats') < f('https://x.org/a', 'cats'));
 });
+
+test('instant answers: sums and conversions, and nothing that only looks like one', () => {
+  const { instantAnswer } = require('../indexer/answers');
+  const a = (q) => instantAnswer(q)?.answer ?? null;
+  for (const [q, want] of [['2+2', '4'], ['12*(3+4)=', '84'], ['15% of 80', '12'], ['100 - 10%', '90'], ['2^10', '1,024'], ['-2^2', '-4'],
+    ['what is 7 * 8?', '56'], ['0.1+0.2', '0.3'], ['1,234 + 1', '1,235'], ['sqrt(16)', '4'],
+    ['72 f in c', '22.22°C'], ['0 c to f', '32°F'], ['10 km to miles', '6.213711922 mi'], ['1 lb to kg', '0.45359237 kg']]) assert.equal(a(q), want, q);
+  for (const q of ['', 'c', 'windows 11', '2026-12-23', '555-0100', '12/25', '24/7', '1/0', '3d', '2+', '(1', '10 km to kg', 'constructor(1)', '1 toString in c']) assert.equal(a(q), null, q);
+});
+
+test('site directory: whole names only, official https addresses', () => {
+  const { DIRECTORY, lookupSite, siteNames } = require('../indexer/directory');
+  const url = (q) => lookupSite(q)?.url ?? null;
+  assert.equal(url('YouTube'), 'https://www.youtube.com/');
+  assert.equal(url('youtube.com'), 'https://www.youtube.com/');
+  assert.equal(url('ny times'), 'https://www.nytimes.com/');
+  assert.equal(url('reddit login'), 'https://www.reddit.com/');
+  assert.equal(url('minecraft creeper'), null);
+  assert.equal(url('login'), null);
+  assert.deepEqual(siteNames('youtu'), ['youtube']);
+  for (const s of DIRECTORY) assert.ok(s.url.startsWith('https://') && s.name && s.description, s.name);
+});

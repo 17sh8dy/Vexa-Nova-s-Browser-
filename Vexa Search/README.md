@@ -58,9 +58,18 @@ title coverage, exact-phrase-in-title, a gentle PageRank nudge, and:
 - shallow URLs over deep ones; non-English pages lower for Latin-script queries (English-first beta);
   login / cookie / terms / 404 pages lower unless asked for; generic anchors ("click here") ignored.
 
+- a page whose title (without the site's name) is exactly the query comes first.
+
+**Above the results.** `indexer/directory.js` is a hand-written list of popular sites, shown when the
+query is a site's name. `indexer/answers.js` works out sums and unit conversions. A word the index has
+never seen that is one slip from a common one is corrected automatically (`&exact=1` turns that off).
+
+**Topping up.** `node tools/crawl-topics.js` fetches the topics in `VexaBot/topics.txt`, the directory's
+homepages and the normal seeds, without following links. Rerun until it reports 0 left, then `index`.
+
 **Measuring ranking.** `tools/relevance.json` holds judged queries (query -> URLs that count as
 correct). `node tools/eval.js --baseline tools/baseline/search-v0.1.js` scores the current ranker
-against the first beta ranker on the same index (MRR@10, P@1, S@3). Add queries there whenever a
+against an earlier ranker (`search-v0.1.js`, `search-v0.2.js`) on the same index (MRR@10, P@1, S@3). Add queries there whenever a
 search looks wrong, then change ranking until the number goes up without other queries going down.
 At most two results per host in a row. Supports `"phrases"`, `-exclude`, `site:example.com`,
 "did you mean" (edit distance over the index's own vocabulary) and autocomplete.

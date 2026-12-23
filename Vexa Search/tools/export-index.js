@@ -5,7 +5,10 @@
 // zlib-compressed snippet text), page titles/URLs/descriptions, words, meta.
 // Crawl state (frontier, link graph, robots cache, raw page text) is dropped.
 //
-//   node tools/export-index.js [--db data/vexa-search.db] [--out dist/vexa-search-index.db] [--max-pos 16]
+// Common words that appear just once in the body of a very long page are left out too: they
+// say next to nothing about it and make up much of its size. Rare words are always kept.
+//
+//   node tools/export-index.js [--db data/vexa-search.db] [--out dist/vexa-search-index.db] [--max-pos 8] [--long 4000]
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,7 +20,8 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const src = path.resolve(opt('db', config.dbPath));
 const out = path.resolve(opt('out', path.join(__dirname, '..', 'dist', 'vexa-search-index.db')));
-const maxPos = Number(opt('max-pos', 16));
+const maxPos = Number(opt('max-pos', 8));
+const longPage = Number(opt('long', 4000)); // body words
 // Snippet text kept per page. Deliberately short: the shipped index must hold
 // enough for a result snippet, not a redistributable copy of anyone's page.
 const maxContent = 2500;
@@ -48,7 +52,10 @@ INSERT INTO words SELECT word, freq FROM src.words;`);
 
 // Positions: keep the first `maxPos` per posting (enough for phrases + proximity near the top).
 const insPost = db.prepare('INSERT INTO postings VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+const long = new Set(db.prepare('SELECT id FROM src.docs WHERE len_body > ?').all(longPage).map((d) => d.id));
+const common = new Set(db.prepare('SELECT id FROM src.terms WHERE df > 20').all().map((t) => t.id));
 for (const r of db.prepare('SELECT * FROM src.postings').iterate()) {
+  if (r.tf_body === 1 && !r.tf_title && !r.tf_head && !r.tf_url && !r.tf_anchor && common.has(r.term_id) && long.has(r.doc_id)) continue;
   const pos = r.pos ? r.pos.split(',').slice(0, maxPos).join(',') : null;
   insPost.run(r.term_id, r.doc_id, r.tf_title, r.tf_head, r.tf_body, r.tf_url, r.tf_anchor, pos);
 }

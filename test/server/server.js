@@ -20,6 +20,23 @@ function handler(req, res) {
     // Vexa Shields: a page embedding an ad network, a tracker and an ordinary third party
     // (the hostnames are mapped to this server by --host-resolver-rules in the e2e run),
     // opening a window without a click, and reading a canvas.
+    // An ad-recovery service on throwaway domains: a loader named after the page, a loader only
+    // recognisable by its tag, a proxied ad, and a script that keeps asking the ad network.
+    case '/recovery':
+      return send(200, 'text/html', page('Recovery test', `<h1>Recovery</h1>
+        <script src="http://a.vexa-e2e-rec.net:${port}/script/MTI3LjAuMC4x.js"></script>
+        <script async data-sdk="wp-ls/di-1" nowprocket src="http://b.vexa-e2e-mark.net:${port}/__marked.js"></script>
+        <img src="http://7.a.vexa-e2e-rec.net:${port}/session/ab1/x2t/127.0.0.1/tyo/${'q1w2e3r4t5'.repeat(6)}">
+        <script>let n = 0; setInterval(() => { new Image().src = 'http://ads.doubleclick.net:${port}/__px?n=ad' + n++; }, 100);
+        window.leave = () => { location.href = '/recovery?_as_bfa_retry=1'; };
+        window.nowhere = () => { location.href = '/__204'; };</script>`));
+    case '/script/MTI3LjAuMC4x.js':
+      return send(200, 'text/javascript', 'window.__recovered = true;');
+    case '/__marked.js':
+      return setTimeout(() => send(200, 'text/javascript', 'window.__marked = true;'), 150);
+    case '/__204':
+      res.writeHead(204);
+      return res.end();
     case '/shields':
       return send(200, 'text/html', page('Shields test', `<h1>Shields</h1>
         <img src="http://ads.doubleclick.net:${port}/__px?n=ad">

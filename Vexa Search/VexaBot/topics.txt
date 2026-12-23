@@ -1,0 +1,587 @@
+# Popular general-knowledge topics (English Wikipedia article titles, one per line).
+# tools/crawl-topics.js queues them so everyday searches have a good page to find.
+Minecraft
+Roblox
+Fortnite
+Grand Theft Auto V
+Grand Theft Auto VI
+The Last of Us
+The Legend of Zelda
+The Legend of Zelda: Breath of the Wild
+Super Mario
+Super Mario Odyssey
+Mario Kart
+Pokémon
+Pokémon Go
+Call of Duty
+Halo (franchise)
+Among Us
+Terraria
+Stardew Valley
+Elden Ring
+Dark Souls
+God of War (franchise)
+Red Dead Redemption 2
+Cyberpunk 2077
+The Witcher 3: Wild Hunt
+The Elder Scrolls V: Skyrim
+Counter-Strike 2
+Valorant
+League of Legends
+Dota 2
+Overwatch
+Apex Legends
+Rocket League
+World of Warcraft
+Animal Crossing: New Horizons
+Tetris
+Pac-Man
+Sonic the Hedgehog
+Hollow Knight
+Undertale
+Five Nights at Freddy's
+Portal (video game)
+Half-Life (series)
+Doom (franchise)
+Resident Evil
+Assassin's Creed
+The Sims
+Nintendo Switch
+Nintendo Switch 2
+PlayStation 5
+Xbox Series X and Series S
+Steam Deck
+Steam (service)
+Unreal Engine
+Unity (game engine)
+Godot (game engine)
+Game engine
+Speedrunning
+Esports
+YouTube
+Netflix
+Spotify
+Reddit
+Discord
+TikTok
+Instagram
+Facebook
+Twitter
+Twitch (service)
+WhatsApp
+Amazon (company)
+Google
+Apple Inc.
+Microsoft
+Nvidia
+AMD
+Intel
+Tesla, Inc.
+SpaceX
+Samsung
+Sony
+Nintendo
+OpenAI
+Anthropic
+ChatGPT
+Claude (language model)
+Artificial intelligence
+Machine learning
+Deep learning
+Neural network (machine learning)
+Large language model
+Wikipedia
+Internet
+World Wide Web
+Web browser
+Google Chrome
+Firefox
+Chromium (web browser)
+Brave (web browser)
+Search engine
+Ad blocking
+Computer
+Central processing unit
+Graphics processing unit
+Random-access memory
+Solid-state drive
+Motherboard
+Operating system
+Windows 11
+Windows 10
+Linux
+Ubuntu
+MacOS
+Android (operating system)
+IOS
+IPhone
+Raspberry Pi
+Python (programming language)
+JavaScript
+TypeScript
+Java (programming language)
+C++
+C (programming language)
+C Sharp (programming language)
+Rust (programming language)
+Go (programming language)
+Lua
+SQL
+HTML
+CSS
+Git
+GitHub
+Visual Studio Code
+Algorithm
+Data structure
+Cryptography
+Virtual private network
+Malware
+Phishing
+Two-factor authentication
+Password manager
+Blockchain
+Bitcoin
+Cloud computing
+5G
+Wi-Fi
+Bluetooth
+USB
+3D printing
+Virtual reality
+Robotics
+Drone
+Electric car
+Hybrid vehicle
+Car
+Airplane
+Helicopter
+Train
+Bicycle
+Solar System
+Sun
+Moon
+Mercury (planet)
+Venus
+Earth
+Mars
+Jupiter
+Saturn
+Uranus
+Neptune
+Pluto
+Black hole
+Galaxy
+Milky Way
+Big Bang
+Universe
+Star
+Supernova
+Neutron star
+Exoplanet
+Light-year
+Speed of light
+International Space Station
+Apollo 11
+Artemis program
+Hubble Space Telescope
+James Webb Space Telescope
+Gravity
+General relativity
+Quantum mechanics
+Atom
+Molecule
+Periodic table
+Electricity
+Magnetism
+Nuclear power
+Nuclear fusion
+Solar power
+Wind power
+Climate change
+Greenhouse effect
+Weather
+Tornado
+Tropical cyclone
+Earthquake
+Volcano
+Tsunami
+Lightning
+Rainbow
+Snow
+Water cycle
+Photosynthesis
+Evolution
+DNA
+Gene
+Cell (biology)
+Bacteria
+Virus
+Vaccine
+Human body
+Human brain
+Heart
+Lung
+Blood
+Skeleton
+Skin
+Sleep
+Dream
+Nutrition
+Vitamin
+Protein
+Exercise
+Yoga
+Meditation
+Anxiety
+Depression (mood)
+Attention deficit hyperactivity disorder
+Autism
+Diabetes
+Cancer
+Common cold
+Influenza
+COVID-19
+Migraine
+Allergy
+Asthma
+First aid
+Dinosaur
+Tyrannosaurus
+Dog
+Cat
+Horse
+Lion
+Tiger
+Elephant
+Giraffe
+Wolf
+Bear
+Giant panda
+Red panda
+Fox
+Rabbit
+Hamster
+Dolphin
+Whale
+Blue whale
+Shark
+Octopus
+Penguin
+Owl
+Eagle
+Parrot
+Snake
+Turtle
+Frog
+Butterfly
+Bee
+Spider
+Ant
+Axolotl
+Capybara
+Tree
+Flower
+Rose
+Sunflower
+Mushroom
+Rainforest
+Desert
+Ocean
+Pacific Ocean
+Atlantic Ocean
+Mount Everest
+Amazon River
+Nile
+Sahara
+Grand Canyon
+Great Barrier Reef
+Yellowstone National Park
+Niagara Falls
+Antarctica
+Africa
+Asia
+Europe
+North America
+South America
+Australia
+United States
+Canada
+Mexico
+Brazil
+Argentina
+United Kingdom
+England
+Scotland
+Ireland
+France
+Germany
+Italy
+Spain
+Portugal
+Netherlands
+Sweden
+Norway
+Finland
+Denmark
+Poland
+Ukraine
+Russia
+Turkey
+Greece
+Egypt
+South Africa
+Nigeria
+Kenya
+India
+Pakistan
+China
+Japan
+South Korea
+North Korea
+Vietnam
+Thailand
+Philippines
+Indonesia
+Saudi Arabia
+Israel
+Iran
+New Zealand
+New York City
+Los Angeles
+Chicago
+Denver
+Colorado
+California
+Texas
+Florida
+Washington, D.C.
+London
+Paris
+Berlin
+Rome
+Tokyo
+Sydney
+Dubai
+Ancient Egypt
+Ancient Rome
+Roman Empire
+Ancient Greece
+Middle Ages
+Renaissance
+Viking
+Samurai
+Pyramid
+Great Wall of China
+Black Death
+American Revolution
+Constitution of the United States
+Declaration of Independence
+American Civil War
+Slavery in the United States
+Civil rights movement
+French Revolution
+Industrial Revolution
+World War I
+World War II
+The Holocaust
+Cold War
+Vietnam War
+Korean War
+September 11 attacks
+Titanic
+Moon landing
+Democracy
+President of the United States
+President of France
+Prime Minister of the United Kingdom
+United States Congress
+Supreme Court of the United States
+United Nations
+European Union
+NATO
+George Washington
+Abraham Lincoln
+Martin Luther King Jr.
+Albert Einstein
+Isaac Newton
+Nikola Tesla
+Thomas Edison
+Marie Curie
+Charles Darwin
+Stephen Hawking
+Alan Turing
+Ada Lovelace
+Steve Jobs
+Bill Gates
+Leonardo da Vinci
+Vincent van Gogh
+Pablo Picasso
+William Shakespeare
+Mona Lisa
+Mathematics
+Algebra
+Geometry
+Calculus
+Trigonometry
+Statistics
+Probability
+Prime number
+Pythagorean theorem
+Pi
+Fibonacci sequence
+Fraction
+Percentage
+Metric system
+Chemistry
+Physics
+Biology
+Astronomy
+Geology
+Psychology
+Philosophy
+Economics
+Inflation
+Stock market
+Cryptocurrency
+Tax
+Mortgage
+Credit score
+Marketing
+Entrepreneurship
+Law
+Copyright
+Harry Potter
+The Lord of the Rings
+The Hunger Games
+Percy Jackson & the Olympians
+Star Wars
+Star Trek
+Marvel Cinematic Universe
+Spider-Man
+Batman
+Superman
+Avatar (2009 film)
+Titanic (1997 film)
+Toy Story
+Frozen (2013 film)
+Shrek
+The Lion King
+Pixar
+The Walt Disney Company
+Studio Ghibli
+Anime
+Manga
+Naruto
+One Piece
+Dragon Ball
+Attack on Titan
+Demon Slayer: Kimetsu no Yaiba
+SpongeBob SquarePants
+The Simpsons
+Stranger Things
+Breaking Bad
+Game of Thrones
+Friends
+The Office (American TV series)
+Academy Awards
+Taylor Swift
+The Beatles
+Michael Jackson
+Eminem
+Drake (musician)
+Beyoncé
+Billie Eilish
+BTS
+Queen (band)
+Hip-hop
+Rock music
+Jazz
+Classical music
+Guitar
+Piano
+Drum kit
+Lego
+Chess
+Rubik's Cube
+Dungeons & Dragons
+Magic: The Gathering
+Association football
+FIFA World Cup
+Lionel Messi
+Cristiano Ronaldo
+American football
+National Football League
+Super Bowl
+Basketball
+National Basketball Association
+LeBron James
+Michael Jordan
+Baseball
+Ice hockey
+Tennis
+Golf
+Olympic Games
+Formula One
+Skateboarding
+Swimming (sport)
+Running
+Pizza
+Hamburger
+Pasta
+Sushi
+Taco
+Chocolate
+Chocolate chip cookie
+Pancake
+Bread
+Rice
+Egg as food
+Cheese
+Coffee
+Tea
+Ice cream
+Cooking
+Baking
+Barbecue
+Vegetarianism
+Christmas
+Halloween
+Thanksgiving
+Easter
+New Year's Eve
+Hanukkah
+Ramadan
+Diwali
+Christianity
+Islam
+Judaism
+Buddhism
+Hinduism
+Bible
+Quran
+Greek mythology
+Norse mythology
+Zeus
+Thor
+Photography
+Camera
+Video editing
+Drawing
+Painting
+Origami
+Knitting
+Gardening
+Camping
+Hiking
+Fishing
+Emoji
+Meme
+Podcast
+Blog
+Email
+Spanish language
+English language
+French language
+Japanese language
+American Sign Language

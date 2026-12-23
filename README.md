@@ -3,8 +3,8 @@
 Vexa is Nova's desktop web browser: a real Chromium-engine browser with its own
 interface, privacy defaults and violet Nova identity.
 
-> Status: **0.92.2** — tab groups, virus scanning for downloads (Windows Security), a Theme setting that
-> lightens or darkens every look, developer mode, and New Tab fixes. Release notes: [docs/RELEASE-NOTES-0.92.2.md](docs/RELEASE-NOTES-0.92.2.md)
+> Status: **0.93.0** — Vexa Shields stops ad-recovery services and shows a steady count; Vexa Search is
+> faster, fixes typos, knows popular sites and covers more topics. Release notes: [docs/RELEASE-NOTES-0.93.0.md](docs/RELEASE-NOTES-0.93.0.md)
 > (0.90, the Experience Update: [docs/RELEASE-NOTES-0.90.0.md](docs/RELEASE-NOTES-0.90.0.md)).
 > See [Known limitations](#known-limitations).
 
@@ -41,7 +41,7 @@ npm start          # launches Vexa
 npm run dist:win
 ```
 
-Produces `dist\Vexa-Setup-0.92.2.exe` (installer) and `dist\Vexa-Portable-0.92.2.exe`.
+Produces `dist\Vexa-Setup-0.93.0.exe` (installer) and `dist\Vexa-Portable-0.93.0.exe`.
 The exe isn't code-signed, so Windows SmartScreen will warn ("More info → Run anyway").
 
 ---
@@ -61,7 +61,7 @@ The exe isn't code-signed, so Windows SmartScreen will warn ("More info → Run 
 | **Downloads** | Saved to your Downloads folder (or ask each time), progress ring on the toolbar, downloads panel, full page with pause / resume / cancel / retry / open / show in folder; **virus scanning** (0.92) with Windows Security before the file gets its real name — threats are deleted and shown as Blocked |
 | **Find / zoom / print** | Find bar with match count, per-site zoom with indicator, system print dialog, view source, DevTools |
 | **Settings** | Startup behaviour, home page, theme (system / light / dark), search engine (DuckDuckGo default, Google, Bing, Brave, Ecosia, Startpage), bookmarks bar, download location, privacy, permissions |
-| **Vexa Shields** | On by default, all local: blocks third-party ads and trackers (Vexa's own curated host lists), cross-site cookies, fingerprinting (canvas / WebGL / audio readings farbled per site and session), upgrades http:// to https:// with automatic fallback, warns before phishing/scam sites (bundled list), strips click-tracking parameters (`utm_*`, `fbclid`, `gclid`, …) and blocks popups opened without a click. Shield button next to the address bar shows what was blocked on the page, with a per-site on/off switch and per-protection overrides; defaults and the list of customized sites live in Settings → Shields. Private windows keep their per-site changes in memory only |
+| **Vexa Shields** | On by default, all local: blocks third-party ads and trackers (Vexa's own curated host lists), cross-site cookies, fingerprinting (canvas / WebGL / audio readings farbled per site and session), upgrades http:// to https:// with automatic fallback, warns before phishing/scam sites (bundled list), strips click-tracking parameters (`utm_*`, `fbclid`, `gclid`, …) and blocks popups opened without a click. Recognises "ad recovery" services that bring blocked ads back through throwaway domains. Shield button next to the address bar shows what was blocked on the page (each thing counted once), with a per-site on/off switch and per-protection overrides; defaults and the list of customized sites live in Settings → Shields. Private windows keep their per-site changes in memory only |
 | **New Tab page** | *Customize* drawer: Vexa wallpaper gallery (9 original pieces), your own JPG / PNG / WebP (up to 20 MB, file picker or drag-and-drop, kept in the profile), change automatically (every new tab / hour / day, from the gallery, your images or both), blur / brightness / overlay, show or hide shortcuts, greeting, clock and the Shields stats widget, reset to the default look. Text colour adapts to the image's brightness |
 | **Privacy** | Private windows (in-memory session, nothing saved), Do Not Track + Global Privacy Control, clear browsing data, clear on exit, per-site permission prompts (camera, mic, location, notifications, …) with remembered decisions |
 | **Persistence** | Settings, bookmarks, history, downloads list, open tabs (restored lazily on startup), window size/position |
@@ -145,7 +145,7 @@ DRM in stock Electron.
   with `node scripts/update-shield-lists.js` before a release. Nothing is downloaded at run time.
   Fingerprinting protection is injected into the page's world before its scripts run.
 * **Vexa Search (beta)** is Nova's own search engine (`Vexa Search/`), offered as
-  "Vexa Search (Beta)" in Settings → Search. It runs in the main process and is served at
+  "Vexa Search (Beta)" in Settings → Search. It runs on its own thread (`vexa-search-worker.js`) and is served at
   `vexa://search/`; its index ships with the app (`resources/vexa-search/`), so searching works
   offline and queries never leave the computer. The results page shows text from the web, so it
   is deliberately *not* privileged: the preload and the IPC check both exclude `vexa://search`.
@@ -205,7 +205,7 @@ npm test            # unit tests (address-bar resolution etc.)
 npm run test:e2e    # launches the real app against a local test site and drives it
 ```
 
-The end-to-end suite (53 checks; 3 new in 0.92 for tab groups, developer mode and download scanning; 1 new in 0.91 for sign-in popups; 7 new in 0.90 for the Command Center, Spaces incl. isolated cookies,
+The end-to-end suite (54 checks; 1 new in 0.93 for ad recovery and the steady Shields count; 3 new in 0.92 for tab groups, developer mode and download scanning; 1 new in 0.91 for sign-in popups; 7 new in 0.90 for the Command Center, Spaces incl. isolated cookies,
 address-bar keywords and search history, Atmosphere looks + sounds + imported audio, New Tab layouts, Collections + Reader
 sandboxing, and Focus sessions) covers navigation, search, error handling, tabs, popups,
 bookmarks, suggestions, find, zoom, downloads, menus, history, settings, permission prompts,

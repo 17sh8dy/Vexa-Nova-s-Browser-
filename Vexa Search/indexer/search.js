@@ -6,6 +6,8 @@
 const { words, termOf, fold } = require('./tokenize');
 const zlib = require('node:zlib');
 const { getMeta } = require('../store/db');
+const { DIRECTORY, lookupSite, siteNames } = require('./directory');
+const { instantAnswer } = require('./answers');
 
 const FIELDS = {
   //       weight  b (length normalisation)
@@ -19,6 +21,19 @@ const K1 = 1.2;
 const MAX_QUERY = 256;
 const PER_HOST = 2;
 const MAX_CANDIDATES = 1000;
+
+// Short names people type for a whole topic. Only used when they are the entire search
+// ("gpu", not "best gpu"), and the results page says what was searched instead.
+const SHORT_NAMES = new Map(Object.entries({
+  ww1: 'world war i', wwi: 'world war i', 'world war 1': 'world war i', 'world war one': 'world war i',
+  ww2: 'world war ii', wwii: 'world war ii', 'world war 2': 'world war ii', 'world war two': 'world war ii',
+  cpu: 'central processing unit', gpu: 'graphics processing unit', ram: 'random access memory', ssd: 'solid state drive',
+  vpn: 'virtual private network', '2fa': 'two factor authentication', llm: 'large language model', vr: 'virtual reality',
+  gta: 'grand theft auto', 'gta 5': 'grand theft auto v', 'gta v': 'grand theft auto v', 'gta 6': 'grand theft auto vi', 'gta vi': 'grand theft auto vi',
+  rdr2: 'red dead redemption 2', botw: 'breath of the wild', lotr: 'lord of the rings', mcu: 'marvel cinematic universe', got: 'game of thrones',
+  adhd: 'attention deficit hyperactivity disorder', iss: 'international space station', jwst: 'james webb space telescope',
+  nyc: 'new york city', usa: 'united states', uk: 'united kingdom', eu: 'european union', un: 'united nations', mlk: 'martin luther king jr', asl: 'american sign language'
+}));
 
 function parseQuery(raw) {
   const q = String(raw || '').slice(0, MAX_QUERY);
@@ -55,8 +70,9 @@ class Searcher {
     this.q = {
       term: db.prepare('SELECT id, df FROM terms WHERE term = ?'),
       postings: db.prepare('SELECT doc_id, tf_title, tf_head, tf_body, tf_url, tf_anchor, pos FROM postings WHERE term_id = ?'),
-      doc: db.prepare('SELECT id, len_title, len_head, len_body, len_url, len_anchor, pagerank, siterank, is_home FROM docs WHERE id = ?'),
-      page: db.prepare('SELECT id, url, host, title, description, lang, category FROM pages WHERE id = ?'),
+      docs: db.prepare('SELECT id, len_title, len_head, len_body, len_url, len_anchor, pagerank, siterank, is_home FROM docs'),
+      pages: db.prepare('SELECT p.id, p.url, p.host, p.title, p.lang, p.category FROM pages p JOIN docs d ON d.id = p.id'),
+      description: db.prepare('SELECT description FROM pages WHERE id = ?'),
       content: db.prepare('SELECT content FROM docs WHERE id = ?'),
       wordRange: db.prepare('SELECT word, freq FROM words WHERE word >= ? AND word < ? AND length(word) BETWEEN ? AND ? ORDER BY freq DESC LIMIT 4000'),
       prefix: db.prepare('SELECT word FROM words WHERE word >= ? AND word < ? ORDER BY freq DESC LIMIT ?'),
@@ -70,7 +86,7 @@ class Searcher {
     this.avg = {};
     for (const f of Object.keys(FIELDS)) this.avg[f] = Math.max(1, Number(getMeta(this.db, `avg_${f}`, 1)));
     this.indexedAt = Number(getMeta(this.db, 'indexed_at', 0));
-    this.docCache = new Map();
+    this.docs = null;
     this.statsCache = null;
   }
 
@@ -82,18 +98,36 @@ class Searcher {
     try { return zlib.inflateRawSync(c).toString('utf8'); } catch { return ''; }
   }
 
-  docStats(id) {
-    let d = this.docCache.get(id);
-    if (!d) { d = this.q.doc.get(id); if (this.docCache.size > 50000) this.docCache.clear(); this.docCache.set(id, d); }
-    return d;
+  // The small per-page facts ranking needs (not the text) are kept in memory: reading them
+  // one row at a time made the first broad search take seconds.
+  load() {
+    if (this.docs) return;
+    this.docs = new Map(this.q.docs.all().map((d) => [d.id, d]));
+    this.pages = new Map(this.q.pages.all().map((p) => [p.id, p]));
   }
 
   idf(df) { return Math.log(1 + (this.N - df + 0.5) / (df + 0.5)); }
 
-  search(raw, { page = 1, pageSize = 10 } = {}) {
+  /**
+   * @param {boolean} [exact]  search for exactly these words, without fixing typos
+   */
+  search(raw, { page = 1, pageSize = 10, exact = false } = {}) {
     const t0 = process.hrtime.bigint();
-    const query = parseQuery(raw);
-    const empty = { query: query.raw, total: 0, results: [], page, pageSize, suggestion: null, mode: 'and' };
+    this.load();
+    let query = parseQuery(raw);
+    const plain = !query.phrases.length && !query.exclude.length && !query.sites.length && !query.categories.length;
+    // Extras above the results, for plain searches only.
+    let site = plain ? lookupSite(query.raw) : null;
+    const answer = plain ? instantAnswer(query.raw) : null;
+    // A word the index has never seen, one slip away from one it knows well: search for that
+    // instead, and say so. Anything less certain is only offered as "Did you mean".
+    let corrected = null;
+    if (plain && !exact && !site && !answer) {
+      const fix = SHORT_NAMES.get(words(query.raw).join(' ')) || this.autocorrect(query);
+      if (fix) { corrected = fix; const original = query.raw; query = parseQuery(fix); query.raw = original; site = lookupSite(fix); }
+    }
+    const extras = { site, answer, corrected };
+    const empty = { query: query.raw, total: 0, results: [], page, pageSize, suggestion: null, mode: 'and', ...extras };
     if (!query.terms.length || !this.N) return { ...empty, ms: elapsed(t0) };
 
     // Postings for each query term.
@@ -109,7 +143,7 @@ class Searcher {
         if (!rows.length) continue;
         const idf = this.idf(df);
         for (const r of rows) {
-          const d = this.docStats(r.doc_id);
+          const d = this.docs.get(r.doc_id);
           if (!d) continue;
           let tf = 0;
           for (const [f, cfg] of Object.entries(FIELDS)) {
@@ -161,12 +195,12 @@ class Searcher {
     const phraseText = query.words.join(' ');
     const ranked = [];
     for (const [id, a] of hits) {
-      const p = this.q.page.get(id);
+      const p = this.pages.get(id);
       if (!p) continue;
       const hostname = p.host.replace(/:\d+$/, '');
       if (query.sites.length && !query.sites.some((s) => hostname === s || hostname.endsWith('.' + s))) continue;
       if (query.categories.length && !query.categories.includes(String(p.category || '').toLowerCase())) continue;
-      const d = this.docStats(id);
+      const d = this.docs.get(id);
       // PageRank is a nudge, not a trump card: relevance decides first.
       let s = a.s * (0.9 + 0.1 * Math.min(3, Math.log2(1 + (d.pagerank || 1))));
       // Proximity: query words close together beat the same words scattered.
@@ -180,6 +214,8 @@ class Searcher {
       const titleTerms = new Set(words(title).map(termOf));
       s *= 1 + 0.4 * (query.terms.filter((t) => titleTerms.has(t)).length / n);
       if (phraseText.length > 2 && title.includes(phraseText)) s *= 1.3;
+      // The page is about exactly this: its title, without the site's name, is the query.
+      if (sameTerms(titleCore(title), query.terms)) s *= 2;
       s *= pageFactors(p, query, d);
       ranked.push({ id, score: s, page: p });
     }
@@ -191,14 +227,56 @@ class Searcher {
       url: r.page.url,
       host: r.page.host,
       title: r.page.title || r.page.url,
-      snippet: snippet({ ...r.page, body: this.contentOf(r.id) }, query),
+      snippet: snippet({ ...r.page, description: this.q.description.get(r.id)?.description, body: this.contentOf(r.id) }, query),
       score: Number(r.score.toFixed(4)),
       category: r.page.category || null
     }));
 
-    const suggestion = ordered.length < 3 ? this.didYouMean(query) : null;
+    const suggestion = !corrected && (ordered.length < 3 || mode === 'or') ? this.didYouMean(query) : null;
     const total = query.sites.length ? ordered.length : Math.max(ordered.length, matched);
-    return { query: query.raw, total, results, page, pageSize, suggestion, mode, ms: elapsed(t0) };
+    return { query: query.raw, total, results, page, pageSize, suggestion, mode, ...extras, ms: elapsed(t0) };
+  }
+
+  /** The query with obvious typos fixed, or null if every word is known or a fix isn't certain. */
+  autocorrect(query) {
+    const unknown = (w) => { const t = termOf(w); return t && !this.q.term.get(t) && !this.q.wordFreq.get(w); };
+    if (!query.words.some(unknown)) return null;
+    // "facebok", "you tueb": a popular site's name.
+    const typed = query.words.join('');
+    if (typed.length >= 5) {
+      const max = typed.length >= 8 ? 2 : 1;
+      let best = null;
+      for (const s of DIRECTORY) {
+        const name = words(s.name).join('');
+        if (name.length < 5 || name[0] !== typed[0]) continue;
+        const dist = damerau(typed, name, max);
+        if (dist <= max && (!best || dist < best.dist)) best = { dist, name: fold(s.name) };
+      }
+      if (best) return best.name;
+    }
+    let sure = true;
+    const fixed = query.words.map((w) => {
+      if (!unknown(w)) return w;
+      const c = w.length >= 4 && !/\d/.test(w) ? this.closestWord(w, w.length >= 8 ? 2 : 1) : null;
+      if (!c || c.freq < 5) { sure = false; return w; }
+      return c.word;
+    });
+    return sure ? fixed.join(' ') : null;
+  }
+
+  /** The best known word within `maxDist` edits of `w` (same first letter). */
+  closestWord(w, maxDist, minFreq = 0) {
+    const lo = w[0];
+    const hi = String.fromCharCode(lo.charCodeAt(0) + 1);
+    let best = null;
+    for (const c of this.q.wordRange.all(lo, hi, w.length - maxDist, w.length + maxDist)) {
+      if (c.word === w || c.freq <= minFreq) continue;
+      const dist = damerau(w, c.word, maxDist);
+      if (dist > maxDist) continue;
+      const sc = Math.log(1 + c.freq) - dist * 1.5; // closeness first, popularity second
+      if (!best || sc > best.sc) best = { word: c.word, freq: c.freq, sc };
+    }
+    return best;
   }
 
   // "Did you mean": swap unknown / rare words for a close, common word.
@@ -210,17 +288,7 @@ class Searcher {
       const known = t && this.q.term.get(t);
       const ownFreq = (this.q.wordFreq.get(w) || { freq: 0 }).freq;
       if (known && known.df > 2) return w;
-      const maxDist = w.length < 5 ? 1 : 2;
-      const lo = w[0];
-      const hi = String.fromCharCode(lo.charCodeAt(0) + 1);
-      let best = null;
-      for (const c of this.q.wordRange.all(lo, hi, w.length - maxDist, w.length + maxDist)) {
-        if (c.word === w || c.freq <= ownFreq * 3) continue;
-        const dist = damerau(w, c.word, maxDist);
-        if (dist > maxDist) continue;
-        const sc = Math.log(1 + c.freq) - dist * 1.5; // closeness first, popularity second
-        if (!best || sc > best.sc) best = { word: c.word, sc };
-      }
+      const best = this.closestWord(w, w.length < 5 ? 1 : 2, ownFreq * 3);
       if (best) { changed = true; return best.word; }
       return w;
     });
@@ -231,9 +299,10 @@ class Searcher {
     const q = fold(String(raw || '')).slice(0, 100);
     const m = /^(.*?)([\p{L}\p{N}]+)$/u.exec(q);
     if (!m || m[2].length < 2) return [];
+    const sites = siteNames(q);
     const [, head, last] = m;
     const hi = last.slice(0, -1) + String.fromCharCode(last.charCodeAt(last.length - 1) + 1);
-    return this.q.prefix.all(last, hi, limit).map((r) => head + r.word);
+    return [...new Set([...sites, ...this.q.prefix.all(last, hi, limit).map((r) => head + r.word)])].slice(0, limit);
   }
 
   stats() {
@@ -249,6 +318,16 @@ class Searcher {
     }
     return this.statsCache;
   }
+}
+
+// "Black hole - Wikipedia" -> "black hole"; "Minecraft (video game) | Site" -> "minecraft".
+function titleCore(title) {
+  return title.split(/ [-|–—·:] /)[0].replace(/\s*\([^)]*\)\s*$/, '');
+}
+
+function sameTerms(text, terms) {
+  const own = new Set(words(text).map(termOf).filter(Boolean));
+  return own.size === terms.length && terms.every((t) => own.has(t));
 }
 
 function hasPhrase(posMap, phrase) {

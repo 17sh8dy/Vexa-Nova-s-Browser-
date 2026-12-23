@@ -13,12 +13,12 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const config = require('../config');
-const { openDb } = require('../store/db');
+const { openIndexReadOnly } = require('../store/db');
 
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : null; };
 const verbose = args.includes('--verbose');
-const db = openDb(opt('db') || config.dbPath);
+const db = openIndexReadOnly(opt('db') || config.dbPath); // works on the crawl database and on the shipped index
 const { queries } = JSON.parse(fs.readFileSync(path.join(__dirname, 'relevance.json'), 'utf8'));
 
 const allUrls = db.prepare('SELECT p.url FROM pages p JOIN docs d ON d.id = p.id').all().map((r) => r.url);

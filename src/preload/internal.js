@@ -41,6 +41,21 @@ if (location.protocol === 'vexa:' && location.hostname !== 'search') {
     console.warn('[vexa] fingerprinting protection unavailable:', err && err.message);
   }
 
+  // ------------------------------------------------------------------ Vexa Shields: ad recovery
+  // Ad-recovery loaders come from domains that change all the time, but their script tag is
+  // always marked the same way. Report the address while the script is still downloading, so
+  // Shields can drop it before it runs. Only looks at tags; nothing in the page is changed.
+  if (window.top === window) {
+    const look = (el) => {
+      if (el.localName === 'script' && el.src && el.hasAttribute('nowprocket') && /^[a-z-]{1,8}\/[a-z0-9.-]+$/i.test(el.getAttribute('data-sdk') || '')) ipcRenderer.send('vexa:shields-recovery', el.src.slice(0, 2000));
+    };
+    const seen = new MutationObserver((list) => {
+      for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) look(n);
+    });
+    seen.observe(document, { childList: true, subtree: true });
+    window.addEventListener('load', () => setTimeout(() => seen.disconnect(), 5000), { once: true });
+  }
+
   // ------------------------------------------------------------------ Google sign-in (compatibility mode)
   // Optional (Settings → Compatibility, see docs/COMPATIBILITY.md): on Google's hosts the
   // Client Hints headers get the "Google Chrome" brand added to Chromium's own list; this makes

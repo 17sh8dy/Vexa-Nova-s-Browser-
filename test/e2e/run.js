@@ -206,7 +206,7 @@ async function main() {
   const p = srv.address().port;
   // Windows marks covered windows "occluded" (pages hidden, no animation frames); tests must
   // not depend on what else is on screen.
-  EXTRA_ARGS = ['--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', `--host-resolver-rules=MAP ads.doubleclick.net 127.0.0.1, MAP b.scorecardresearch.com 127.0.0.1, MAP static.vexa-e2e-cdn.net 127.0.0.1, MAP ${DANGEROUS_HOST} 127.0.0.1, MAP upgrade.vexa-e2e-cdn.net:80 127.0.0.1:${p}, MAP upgrade.vexa-e2e-cdn.net:443 127.0.0.1:${p}`];
+  EXTRA_ARGS = ['--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', `--host-resolver-rules=MAP ads.doubleclick.net 127.0.0.1, MAP b.scorecardresearch.com 127.0.0.1, MAP static.vexa-e2e-cdn.net 127.0.0.1, MAP *.vexa-e2e-rec.net 127.0.0.1, MAP *.vexa-e2e-mark.net 127.0.0.1, MAP ${DANGEROUS_HOST} 127.0.0.1, MAP upgrade.vexa-e2e-cdn.net:80 127.0.0.1:${p}, MAP upgrade.vexa-e2e-cdn.net:443 127.0.0.1:${p}`];
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'vexa-e2e-'));
   const dlDir = path.join(profile, 'dl');
   fs.mkdirSync(dlDir);
@@ -552,6 +552,19 @@ async function main() {
     await shot(rp, 'vexa-search-results');
     rp.close();
 
+    // Extras above the results: a popular site by name, a typo fixed, a sum worked out.
+    const look = async (q, expr, label) => {
+      await typeAndGo(q);
+      const p = await tabTarget((u) => u === 'vexa://search/?q=' + encodeURIComponent(q), 'results for ' + q);
+      const v = await waitFor(() => p.eval(expr), { label, timeout: 15000 });
+      await shot(p, 'vexa-search-' + label.replace(/\W+/g, '-'));
+      p.close();
+      return v;
+    };
+    assert((await look('youtube', `document.querySelector('.sitecard')?.href`, 'site card')) === 'https://www.youtube.com/', 'youtube card');
+    assert(/python/i.test(await look('pythn tutorial', `document.querySelector('.dym b')?.textContent`, 'typo fixed')), 'typo fixed');
+    assert((await look('12*(3+4)', `document.querySelector('.answer strong')?.textContent`, 'instant answer')) === '84', 'sum');
+
     // Put the engine back for the tests that follow.
     await typeAndGo('vexa://settings');
     const sp2 = await tabTarget((u) => u.startsWith('vexa://settings'), 'settings again');
@@ -666,6 +679,27 @@ async function main() {
     ov.close();
     await chrome.eval(`document.querySelector('#shields-btn').click()`);
     await waitFor(async () => (await state()).popup === null, { label: 'panel closed' });
+  });
+
+  await check('Vexa Shields: ad recovery on throwaway domains is stopped, and the count stays put', async () => {
+    await typeAndGo(site + '/recovery');
+    await waitFor(async () => (await active()).title === 'Recovery test', { label: 'recovery page' });
+    await sleep(1000);
+    const pg = await tabTarget((u) => u.endsWith('/recovery'), 'recovery page');
+    assert((await pg.eval('window.__recovered')) !== true, 'the loader named after the page must not run');
+    assert((await pg.eval('window.__marked')) !== true, 'the marked loader must not run');
+    const count = async () => (await active()).shields.count;
+    const first = await count();
+    assert(first >= 3, 'recovery and ads are counted: ' + first);
+    await sleep(1000); // about ten more requests to the same ad address
+    assert((await count()) === first, `retries are not counted again: ${first} -> ${await count()}`);
+    await pg.eval('window.nowhere()'); // a navigation that never arrives
+    await sleep(600);
+    assert((await count()) === first, `an unfinished navigation keeps the count: ${first} -> ${await count()}`);
+    await pg.eval('window.leave()');
+    await sleep(600);
+    assert((await active()).url === site + '/recovery', 'the page can not leave for the ad wall: ' + (await active()).url);
+    pg.close();
   });
 
   await check('Vexa Shields: tracking parameters removed from top-level links', async () => {
